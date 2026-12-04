@@ -11,12 +11,12 @@
 
 **Bonus prizes to enter:**
 - Best Use of QNX-specific Technologies: native message passing, `_NTO_CHF_FIXED_PRIORITY` vs inheritance, resource manager, `ThreadCtl` runmask, `ClockCycles`, pulses
-- Best Codelab/Tutorial: codelab URL `TODO https://github.com/<user>/qnx-pulse/blob/main/codelab/CODELAB.md`
+- Best Codelab/Tutorial: codelab URL https://github.com/ozgundoganbatuhan-lang/qnx-pulse/blob/main/codelab/CODELAB.md
   (a project can win only one bonus prize. Entering both is allowed.)
 
 **Status:** builds and runs on QNX 8.0 (evidence below). Remaining: video, public repo, Devpost form.
 
-**Repository:** `TODO https://github.com/<user>/qnx-pulse` (public, MIT license visible in the About section)
+**Repository:** https://github.com/ozgundoganbatuhan-lang/qnx-pulse (public, MIT license visible in the About section)
 
 **Video (YouTube, public, < 3 min):** `TODO`
 

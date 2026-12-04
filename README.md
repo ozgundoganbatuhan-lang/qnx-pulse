@@ -1,6 +1,6 @@
 # qnx-pulse
 
-[![host-tests](https://github.com/OWNER/qnx-pulse/actions/workflows/host-tests.yml/badge.svg)](https://github.com/OWNER/qnx-pulse/actions/workflows/host-tests.yml)
+[![host-tests](https://github.com/ozgundoganbatuhan-lang/qnx-pulse/actions/workflows/host-tests.yml/badge.svg)](https://github.com/ozgundoganbatuhan-lang/qnx-pulse/actions/workflows/host-tests.yml)
 
 **See QNX message passing, priority inheritance and timer jitter as live latency histograms, and turn them into CI latency budgets.**
 
