@@ -19,4 +19,11 @@ jobs:
       # step is green only then: a gate that stopped detecting the inversion breaks the build.
       - name: Latency gate, fixed-priority ratio (expected FAIL, asserted)
         run: make gate-fixed-must-fail
+      # Priority-inversion detector on kernel traces captured on QNX 8.0 (docs/evidence/trace-*.txt).
+      # The traces of the inheriting channel must hold no inversion episode.
+      - name: Trace gate, inheriting channel (must PASS)
+        run: make gate-trace
+      # The trace of the _NTO_CHF_FIXED_PRIORITY channel holds 2 episodes: the gate has to FAIL (asserted).
+      - name: Trace gate, fixed-priority channel (expected FAIL, asserted)
+        run: make gate-trace-must-fail
       # The QNX build needs a licensed SDP and is run locally: see docs/SETUP.md

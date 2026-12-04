@@ -24,6 +24,56 @@ qnx-pulse has two parts:
 
 ![dashboard replaying a real QNX 8.0 run](docs/screenshot-dashboard-qnx-qemu.png)
 
+## New: from diagnosis to self-healing
+
+qnx-pulse now closes the loop: it **finds** a priority inversion in a kernel trace, **fixes** it on a running target, and
+**proves** the fix with before/after numbers from the same run.
+
+**1. Inversion detector for any QNX kernel trace.** `pulseviz inversions` reads a `traceprinter` text dump (not only from
+qnx-pulse), follows thread states, `MsgSend`/`MsgReceive`/`MsgReply` and priorities, and reports every episode in which a
+high-priority client is blocked on a lower-priority server while a mid-priority thread holds the CPU: timestamps, duration,
+the three threads, and a fix hint.
+
+```sh
+make inversions TRACE=my-trace.txt                         # or: python3 -m pulseviz inversions my-trace.txt --json
+python3 -m pulseviz gate --trace my-trace.txt --max-inversions 0   # CI: exit 1 on any episode
+python3 -m pulseviz web --source sim --trace my-trace.txt  # timeline panel (or drop a file on "Analyse a trace file...")
+```
+
+| Committed real trace (QNX 8.0, QEMU TCG) | Channel | MsgSend exchanges | Inversion episodes |
+|---|---|---|---|
+| `docs/evidence/trace-1-first-boost.txt` | inheriting | 2 | **0** |
+| `docs/evidence/trace-2-inherit-load.txt` | inheriting, prio-20 hog | 2 | **0** |
+| `docs/evidence/trace-3-fixed-load.txt` | `_NTO_CHF_FIXED_PRIORITY`, prio-20 hog | 2 | **2**: 215 µs and 5.64 ms (5.85 ms total) |
+
+Both episodes name the client (tid 5, prio 40), the server stuck at prio 10 (tid 3) and the preempting hog (tid 4, prio 20), and
+the hint *"remove `_NTO_CHF_FIXED_PRIORITY`, or run the server above priority 20"*. The committed dumps are filtered to the
+qnx-pulse process; the detector says so when part of a wait has no visible CPU owner. `make gate` checks all three traces in CI.
+
+**2. Self-healing supervisor.** `pulseviz heal` watches the live probe stream. When it sees the inversion pattern (fixed-priority
+channel, hog on, server < hog < client, window median ≥ 3x the inheriting baseline of the same run) it applies a run-time
+mitigation through the probe's own control path (`sweep 0; mode inherit`, the same as `echo 'mode inherit' > /dev/pulse/ctl`),
+measures n/p50/p99 before and after, and logs a JSON **heal event** with a code-level recommendation (file and line):
+*"ChannelCreate flags: remove `_NTO_CHF_FIXED_PRIORITY` at target/src/probe.c line 354"*.
+
+```sh
+python3 -m pulseviz heal --source tcp:127.0.0.1:7311 --inject --once --log heal.jsonl   # --inject: baseline, then the fault
+python3 -m pulseviz web  --source tcp:127.0.0.1:7311 --heal     # heal marker + before/after card in the dashboard
+make heal-sim                                                    # same flow on simulated data, no QNX
+```
+
+**Run on the real QNX 8.0 target** (QEMU TCG, three runs in a row, unedited output in `docs/evidence/heal-qnx-qemu-tcg.txt`,
+events in `heal-qnx-qemu-tcg.jsonl`): every run detected and healed the inversion; median round trip
+**3.41 ms → 163.8 µs (20.8x)**, **852 µs → 163.8 µs (5.2x)**, **4.19 ms → 147.5 µs (28.4x)**. A dashboard session is in
+`docs/screenshot-self-healing-qnx-qemu.png` (4.72 ms → 213 µs, 22.2x). TCG caveat as everywhere in this README: read the
+before/after ratios, not the absolute times; p99 rests on about 200 samples per window and is noisy.
+
+Scope, honestly: the mitigation reroutes the client to the probe's inheriting channel, which works because qnx-pulse owns both
+channels. In your own system the lasting fix is the source change the heal event names; a generic `SchedSet()` boost of a
+foreign server is not implemented.
+
+![self-healing on QNX 8.0 in QEMU: heal marker, before/after card, trace timeline](docs/screenshot-self-healing-qnx-qemu.png)
+
 ## Real results on QNX 8.0
 
 Measured on **QNX 8.0.0 x86_64** (`uname -a`: `QNX qnxpulse 8.0.0 2026/10/30 x86pc x86_64`). The image was built with `mkqnximage --type=qemu` from
@@ -228,17 +278,19 @@ python3 -m pulseviz gate --source file:run.json --max-ratio inherit/load:inherit
 ```
 
 CI runs exactly this on the committed QNX 8.0 recording `docs/runs/run-20261204-tcg-1proc-1.json`.
-`.github/workflows/host-tests.yml` has three steps on every push and pull request: `make test`, then two gate steps.
+`.github/workflows/host-tests.yml` has five steps on every push and pull request: `make test`, two ratio gate steps and two trace gate steps.
 
 | CI step | Command | Expected | Result on the committed recording |
 |---|---|---|---|
 | Latency gate, inherit ratio | `make gate-inherit` | PASS (exit 0) | `PASS inherit/load / inherit/idle ipc p50: 1.00x (163.8 us / 163.8 us, limit 2x)` |
 | Latency gate, fixed-priority ratio | `make gate-fixed-must-fail` | FAIL, asserted | `FAIL fixed/load / inherit/load ipc p50: 17.60x (2.88 ms / 163.8 us, limit 2x)` |
+| Trace gate, inheriting channel | `make gate-trace` | PASS (exit 0) | `PASS ...trace-1-first-boost.txt: 0 priority inversion episode(s) in 2 exchanges (limit 0)` (same for trace-2) |
+| Trace gate, fixed-priority channel | `make gate-trace-must-fail` | FAIL, asserted | `FAIL ...trace-3-fixed-load.txt: 2 priority inversion episode(s) in 2 exchanges (limit 0), worst 5.64 ms` |
 
 The second step is an expected failure: 17.6x is the build failure a team gets if someone adds `_NTO_CHF_FIXED_PRIORITY` to
 a control-loop server. `scripts/expect-gate-fail.sh` checks that the gate exits with code 1 and prints that `FAIL` line, and
 only then returns 0, so the job stays green while the inversion is detected and turns red if the gate ever stops detecting
-it (or fails for another reason, such as a missing recording). `make gate` runs both checks locally; no QNX is needed.
+it (or fails for another reason, such as a missing recording). `make gate` runs all four gate checks locally; no QNX is needed.
 
 **Absolute mode (hardware targets).** On real hardware, budget the tail directly:
 
@@ -267,7 +319,7 @@ codelab/      15-minute codelab + sample programs (ping.c, pingdev.c)
 scripts/      Ubuntu container for the SDP on macOS, QEMU launchers, serial console helper, demo script
 docs/         setup guide, demo video script, screenshots
 docs/runs/    recordings of real QNX 8.0 runs (JSON snapshots and one JSONL replay per mode)
-docs/evidence/ build log, console sessions, pidin, kernel trace, AI explanation output
+docs/evidence/ build log, console sessions, pidin, kernel traces, heal run on QNX, AI explanation output
 ```
 
 ## License

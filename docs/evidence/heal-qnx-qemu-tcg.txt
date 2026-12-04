@@ -1,0 +1,88 @@
+# Self-healing supervisor on a real target: QNX 8.0.0 x86_64 in QEMU TCG (software emulation), 2026-12-04.
+# Target: /system/bin/qnx-pulse -q -r 200 &   Host, three runs in a row: python3 -m pulseviz heal --source tcp:127.0.0.1:7311 --inject --once --log heal.jsonl
+# Unedited host output. Absolute times are emulation values; compare the before/after medians. p99 rests on about 200 samples per window and is noisy.
+
+uname -a
+QNX qnxpulse 8.0.0 2026/10/30-09:10:05EDT x86pc x86_64
+pidin -p qnx-pulse
+     pid tid name                         prio STATE          Blocked                     
+12251138   1 system/bin/qnx-pulse          10r NANOSLEEP                                  
+12251138   2 system/bin/qnx-pulse          40f RECEIVE        1                           
+12251138   3 system/bin/qnx-pulse          10f RECEIVE        2                           
+12251138   4 system/bin/qnx-pulse          20f NANOSLEEP                                  
+12251138   5 system/bin/qnx-pulse          40f NANOSLEEP                                  
+12251138   6 system/bin/qnx-pulse          10r RECEIVE        3                           
+12251138   7 system/bin/qnx-pulse          10r REPLY          163853                      
+
+--- run 1 ---
+pulseviz heal: live: qnx-pulse @ 127.0.0.1:7311  [armed]
+inject: baseline first, 'sweep 0; mode inherit; load on' -> ok
+[uptime 851.9 s] watching: inherit/load, no inversion pattern
+inject: fault, 'mode fixed' -> ok  (baseline inherit/load p50 163.8 us, n=215)
+[uptime 854.5 s] fixed-priority channel under load: collecting evidence (0/200 samples)
+[uptime 855.0 s] fixed-priority channel under load: collecting evidence (39/200 samples)
+[uptime 855.6 s] fixed-priority channel under load: collecting evidence (71/200 samples)
+[uptime 856.1 s] fixed-priority channel under load: collecting evidence (111/200 samples)
+[uptime 856.6 s] fixed-priority channel under load: collecting evidence (157/200 samples)
+[uptime 857.2 s] mitigation sent: measuring the effect
+[uptime 857.3 s] mitigation applied: verifying (1/200 samples)
+[uptime 857.8 s] mitigation applied: verifying (62/200 samples)
+[uptime 858.4 s] mitigation applied: verifying (117/200 samples)
+[uptime 858.9 s] mitigation applied: verifying (154/200 samples)
+[uptime 859.5 s] mitigation applied: verifying (194/200 samples)
+[uptime 860.0 s] healed: median round trip 3.41 ms -> 163.8 us (20.8x)
+heal event #1 [healed]  target qnxpulse  detected 2026-12-04T18:59:56.955+00:00 (uptime 857.152 s)
+  pattern   : fixed/load, priorities {'client': 40, 'load': 20, 'server': 10}; window p50 3.41 ms is 18.9x the inherit/load p50 180.2 us
+  before    : n=204  p50 3.41 ms  p99 58.72 ms  (2.79 s window)
+  mitigation: 'sweep 0; mode inherit' -> ok  at 2026-12-04T18:59:57.040+00:00
+  after     : n=251  p50 163.8 us  p99 2.36 ms  (2.84 s window)  ->  p50 improved 20.8x
+  code fix  : ChannelCreate flags: remove _NTO_CHF_FIXED_PRIORITY at target/src/probe.c line 354; target/src/probe.c line 406. If the server must keep a fixed priority, run it above priority 20 instead.
+exit code 0
+--- run 2 ---
+pulseviz heal: live: qnx-pulse @ 127.0.0.1:7311  [armed]
+inject: baseline first, 'sweep 0; mode inherit; load on' -> ok
+[uptime 862.0 s] watching: inherit/load, no inversion pattern
+inject: fault, 'mode fixed' -> ok  (baseline inherit/load p50 163.8 us, n=237)
+[uptime 865.0 s] fixed-priority channel under load: collecting evidence (0/200 samples)
+[uptime 865.5 s] fixed-priority channel under load: collecting evidence (50/200 samples)
+[uptime 866.1 s] fixed-priority channel under load: collecting evidence (84/200 samples)
+[uptime 866.6 s] fixed-priority channel under load: collecting evidence (122/200 samples)
+[uptime 867.1 s] fixed-priority channel under load: collecting evidence (153/200 samples)
+[uptime 867.7 s] fixed-priority channel under load: collecting evidence (194/200 samples)
+[uptime 868.2 s] mitigation sent: measuring the effect
+[uptime 868.9 s] mitigation applied: verifying (0/200 samples)
+[uptime 869.4 s] mitigation applied: verifying (24/200 samples)
+[uptime 870.0 s] mitigation applied: verifying (82/200 samples)
+[uptime 870.8 s] mitigation applied: verifying (134/200 samples)
+[uptime 871.5 s] mitigation applied: verifying (186/200 samples)
+[uptime 872.5 s] healed: median round trip 852.0 us -> 163.8 us (5.2x)
+heal event #1 [healed]  target qnxpulse  detected 2026-12-04T19:00:08.026+00:00 (uptime 868.185 s)
+  pattern   : fixed/load, priorities {'client': 40, 'load': 20, 'server': 10}; window p50 852.0 us is 4.7x the inherit/load p50 180.2 us
+  before    : n=215  p50 852.0 us  p99 83.89 ms  (3.2 s window)
+  mitigation: 'sweep 0; mode inherit' -> ok  at 2026-12-04T19:00:08.583+00:00
+  after     : n=219  p50 163.8 us  p99 9.44 ms  (4.33 s window)  ->  p50 improved 5.2x
+  code fix  : ChannelCreate flags: remove _NTO_CHF_FIXED_PRIORITY at target/src/probe.c line 354; target/src/probe.c line 406. If the server must keep a fixed priority, run it above priority 20 instead.
+exit code 0
+--- run 3 ---
+pulseviz heal: live: qnx-pulse @ 127.0.0.1:7311  [armed]
+inject: baseline first, 'sweep 0; mode inherit; load on' -> ok
+[uptime 874.8 s] watching: inherit/load, no inversion pattern
+inject: fault, 'mode fixed' -> ok  (baseline inherit/load p50 163.8 us, n=249)
+[uptime 878.0 s] fixed-priority channel under load: collecting evidence (0/200 samples)
+[uptime 878.6 s] fixed-priority channel under load: collecting evidence (27/200 samples)
+[uptime 879.2 s] fixed-priority channel under load: collecting evidence (57/200 samples)
+[uptime 879.7 s] fixed-priority channel under load: collecting evidence (93/200 samples)
+[uptime 880.2 s] fixed-priority channel under load: collecting evidence (128/200 samples)
+[uptime 880.8 s] fixed-priority channel under load: collecting evidence (180/200 samples)
+[uptime 881.3 s] mitigation sent: measuring the effect
+[uptime 881.4 s] mitigation applied: verifying (0/200 samples)
+[uptime 881.9 s] mitigation applied: verifying (75/200 samples)
+[uptime 882.5 s] mitigation applied: verifying (139/200 samples)
+[uptime 883.1 s] healed: median round trip 4.19 ms -> 147.5 us (28.4x)
+heal event #1 [healed]  target qnxpulse  detected 2026-12-04T19:00:21.091+00:00 (uptime 881.315 s)
+  pattern   : fixed/load, priorities {'client': 40, 'load': 20, 'server': 10}; window p50 4.19 ms is 23.3x the inherit/load p50 180.2 us
+  before    : n=233  p50 4.19 ms  p99 117.44 ms  (3.45 s window)
+  mitigation: 'sweep 0; mode inherit' -> ok  at 2026-12-04T19:00:21.120+00:00
+  after     : n=208  p50 147.5 us  p99 393.2 us  (1.76 s window)  ->  p50 improved 28.44x
+  code fix  : ChannelCreate flags: remove _NTO_CHF_FIXED_PRIORITY at target/src/probe.c line 354; target/src/probe.c line 406. If the server must keep a fixed priority, run it above priority 20 instead.
+exit code 0

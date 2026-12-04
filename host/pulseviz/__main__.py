@@ -7,6 +7,11 @@
   python3 -m pulseviz explain  --source file:run.json   # optional Claude explanation
   python3 -m pulseviz gate     --source file:run.json --scenario inherit/load --p99 50us
   python3 -m pulseviz gate     --source file:run.jsonl --max-ratio inherit/load:inherit/idle --p50 2
+  python3 -m pulseviz inversions trace.txt [--json]     # priority inversions in ANY traceprinter dump
+  python3 -m pulseviz gate     --trace trace.txt --max-inversions 0
+  python3 -m pulseviz web      --source sim --trace trace.txt   # adds the trace to the dashboard
+  python3 -m pulseviz heal     --source tcp:127.0.0.1:7311 --inject --once   # detect, mitigate, prove
+  python3 -m pulseviz web      --source tcp:127.0.0.1:7311 --heal            # same, inside the dashboard
   python3 -m pulseviz sim-server --port 7311            # fake target speaking the TCP protocol
 """
 from __future__ import annotations
@@ -52,7 +57,25 @@ def main(argv=None) -> int:
 
     p = sub.add_parser("web", help="local web dashboard"); add_src(p)
     p.add_argument("--host", default="127.0.0.1"); p.add_argument("--port", type=int, default=8731)
+    p.add_argument("--trace", metavar="TRACE.txt",
+                   help="traceprinter dump to show in the 'Inversions in this trace' panel")
+    p.add_argument("--heal", action="store_true",
+                   help="arm the self-healing supervisor (without it the dashboard only reports the pattern)")
+    p.add_argument("--src", action="append", metavar="DIR",
+                   help="C sources to scan for the code-level recommendation (default: target/src of this checkout)")
     p = sub.add_parser("tui", help="terminal UI"); add_src(p)
+    p = sub.add_parser("heal", help="self-healing supervisor: detect the inversion, mitigate, measure before/after")
+    add_src(p)
+    p.add_argument("--dry-run", action="store_true", help="detect and report, send nothing")
+    p.add_argument("--inject", action="store_true",
+                   help="demo: take an inherit/load baseline, then switch the probe to the fixed-priority channel")
+    p.add_argument("--once", action="store_true", help="exit after the first heal event")
+    p.add_argument("--ratio", type=float, default=3.0, help="median ratio that counts as an inversion / as healed")
+    p.add_argument("--min-samples", type=int, default=200, help="samples per window, before and after")
+    p.add_argument("--timeout", type=float, default=120.0, help="give up after this many seconds")
+    p.add_argument("--log", metavar="FILE.jsonl", help="append every heal event to this file")
+    p.add_argument("--src", action="append", metavar="DIR",
+                   help="C sources to scan for the code-level recommendation (default: target/src of this checkout)")
     for name, h in (("dump", "print one snapshot as a table or JSON"),
                     ("diagnose", "rule-based findings"),
                     ("explain", "AI explanation (optional anthropic SDK)")):
@@ -70,8 +93,21 @@ def main(argv=None) -> int:
                    help="compare scenario A against B, e.g. inherit/load:inherit/idle; "
                         "--p50/--p99/--max then limit percentile(A)/percentile(B)")
     p.add_argument("--min-samples", type=int, default=1000)
+    p.add_argument("--trace", metavar="TRACE.txt", help="traceprinter dump to check with --max-inversions")
+    p.add_argument("--max-inversions", type=int, metavar="N",
+                   help="fail when the trace holds more than N priority inversion episodes (needs --trace)")
+    p.add_argument("--min-us", type=float, default=0.0, help="with --trace: ignore episodes shorter than this")
+    p.add_argument("--min-exchanges", type=int, default=1,
+                   help="with --trace: fail when the trace has fewer completed MsgSend exchanges")
     p.add_argument("--wait", type=float, default=0.0)
     p.add_argument("--sweep", action="store_true")
+    p = sub.add_parser("inversions", help="find priority inversions in a traceprinter text dump")
+    p.add_argument("trace", help="text dump from traceprinter ('-' reads stdin)")
+    p.add_argument("--json", action="store_true", help="machine-readable output")
+    p.add_argument("--timeline", action="store_true", help="with --json: include per-thread state segments")
+    p.add_argument("--min-us", type=float, default=0.0, help="ignore episodes shorter than this many microseconds")
+    p.add_argument("--cycles-per-sec", type=int,
+                   help="clock rate, for dumps in the default traceprinter layout without a header")
     p = sub.add_parser("sim-server", help="simulated target on the real TCP protocol")
     p.add_argument("--port", type=int, default=7311); p.add_argument("--seed", type=int)
 
@@ -82,12 +118,54 @@ def main(argv=None) -> int:
         run_sim_server(a.port, a.seed)
         return 0
 
+    if a.cmd == "inversions" or (a.cmd == "gate" and (a.trace or a.max_inversions is not None)):
+        from . import inversions as inv
+        if a.cmd == "gate":
+            if not a.trace or a.max_inversions is None:
+                ap.error("gate: --trace and --max-inversions go together")
+            if a.max_ratio or any((a.p50, a.p99, a.p999, a.max)):
+                ap.error("gate: check a trace (--trace) and a recording (--source) in separate runs")
+        try:
+            res = inv.analyze_file(a.trace, min_us=a.min_us,
+                                   cycles_per_sec=getattr(a, "cycles_per_sec", None),
+                                   timeline=getattr(a, "timeline", False))
+        except (OSError, inv.TraceError) as e:
+            print(f"pulseviz: {a.trace}: {e}", file=sys.stderr)
+            return 2
+        if a.cmd == "gate":
+            ok, lines = inv.gate(res, a.max_inversions, a.min_exchanges)
+            print("\n".join(lines))
+            return 0 if ok else 1
+        print(json.dumps(res) if a.json else inv.report(res))
+        return 0
+
+    trace = None
+    if a.cmd == "web" and a.trace:
+        from . import inversions as inv
+        try:
+            trace = inv.analyze_file(a.trace, timeline=True)
+        except (OSError, inv.TraceError) as e:
+            sys.exit(f"pulseviz: {a.trace}: {e}")
+
     src = open_source(a.source, record=a.record, seed=a.seed)
     try:
         if a.cmd == "web":
+            from .heal import Healer
             from .web import run_web
-            run_web(src, a.host, a.port)
+            healer = Healer(src.send, dry_run=not a.heal or src.readonly, src_dirs=a.src)
+            run_web(src, a.host, a.port, trace=trace, healer=healer)
             return 0
+        if a.cmd == "heal":
+            from .heal import Healer, run
+            dry = a.dry_run or src.readonly
+            if a.inject and dry:
+                ap.error("heal: --inject needs a live source and no --dry-run")
+            healer = Healer(src.send, dry_run=dry, ratio=a.ratio, min_samples=a.min_samples,
+                            verify_samples=a.min_samples, src_dirs=a.src, log=a.log)
+            if wait_first(src) is None:
+                sys.exit(f"no data from source: {src.status}")
+            print(f"pulseviz heal: {src.status}" + ("  [watch only]" if dry else "  [armed]"))
+            return run(src, healer, inject=a.inject, once=a.once, timeout=a.timeout)
         if a.cmd == "tui":
             from .tui import run_tui
             run_tui(src)

@@ -5,7 +5,7 @@
 
 **Project name:** qnx-pulse
 
-**Tagline:** Watch QNX priority inheritance work: live IPC latency histograms from a resource manager, plus CI latency budgets.
+**Tagline:** From diagnosis to self-healing: find priority inversions in QNX kernel traces, fix them on a running target, and prove it with before/after latency.
 
 **Category (pick one):** Developer Tooling & Host Tools
 
@@ -32,6 +32,18 @@ A kernel trace (`tracelogger`) shows the cause event by event: on the inheriting
 fixed-priority channel it stays at 10 and the prio-20 hog runs for 5.6 ms while the prio-40 client waits
 (`docs/evidence/trace-priority-inheritance.md`).
 
+## From diagnosis to self-healing (real QNX 8.0, QEMU TCG)
+- **Inversion detector for any `traceprinter` dump:** `pulseviz inversions trace.txt [--json]` follows thread states, MsgSend/Receive/Reply and
+  priorities and reports each episode (start, duration, client/server/preemptor, fix hint). On the three committed real traces:
+  inheriting channel **0 / 0** episodes, `_NTO_CHF_FIXED_PRIORITY` + hog **2 episodes (215 µs and 5.64 ms)**. `gate --trace ... --max-inversions 0`
+  runs in CI; the dashboard shows the episodes on a per-thread timeline.
+- **Self-healing supervisor:** `pulseviz heal` watches the live probe stream, recognises the inversion pattern, switches the probe to the
+  inheriting channel at run time (`mode inherit` through `/dev/pulse/ctl`'s control path), measures before/after in the same run and logs a
+  heal event with the source fix ("remove `_NTO_CHF_FIXED_PRIORITY` at target/src/probe.c line 354"). On the QNX 8.0 target, three runs:
+  median **3.41 ms → 164 µs (21x), 852 µs → 164 µs (5x), 4.19 ms → 148 µs (28x)** (`docs/evidence/heal-qnx-qemu-tcg.txt`).
+  TCG caveat: ratios, not absolute times. The run-time mitigation works because the probe owns both channels; in a real system the
+  lasting fix is the named source change (a generic `SchedSet()` boost of a foreign server is not implemented).
+
 ## Inspiration
 Picture a team porting a robot's control stack from Linux to QNX. On Linux every service had a fixed real-time priority, so
 during the port someone creates the state server's channel with `_NTO_CHF_FIXED_PRIORITY` to "keep priorities the way they were".
@@ -57,6 +69,9 @@ give absolute latency budgets or trustworthy extreme tails. Those need the real 
   table, live controls), a terminal UI, rule-based diagnosis that names the QNX mechanism, an optional AI explanation
   (**Explain this run**), and a **CI gate** that fails a build when a budget is broken: absolute (`--p99 50us`, for hardware) or
   a ratio between scenarios (`--max-ratio inherit/load:inherit/idle --p50 2`, which also holds under emulation).
+- **Inversion detector** for any QNX kernel trace (`pulseviz inversions`, `gate --max-inversions 0`, dashboard timeline).
+- **Self-healing** (`pulseviz heal`, `web --heal`): detect the inversion on the live stream, mitigate at run time, measure before/after,
+  log a heal event with a code-level fix; the dashboard shows a heal marker and a before/after card.
 - A built-in simulator lets anyone try the host tool without QNX. It is always labelled SIMULATED.
 
 ## How we built it
@@ -94,7 +109,8 @@ SIMULATED everywhere.
 > 1. `make web` (or `cd host && python3 -m pulseviz web --source sim`), then open <http://127.0.0.1:8731> → dashboard with an orange **SIMULATED** badge; the verdict reads *"collecting: run 'sweep 5' to compare inherit vs fixed under load"*.
 > 2. Click **Sweep all 4 (5 s each)** → within ~20 s all four scenarios fill the *MsgSend RTT* tail chart; the red **fixed/load** curve stays near 100 % out to milliseconds, the verdict turns red: *"PRIORITY INVERSION without inheritance: p99 RTT 9.00 ms vs 5120 ns (1758x)…"* (simulated numbers, may vary slightly), and Findings shows a critical *"Priority inversion: …x worse p99 without inheritance"* plus *"N missed periods"*.
 > 3. In a second terminal: `cd host && python3 -m pulseviz gate --source sim --sweep --wait 20 --scenario fixed/load --p99 50us; echo $?` → prints `FAIL fixed/load ipc p99: 9.00 ms (budget 50.0 us)` and exit code `1`; the same command with `--scenario inherit/load` prints `PASS inherit/load ipc p99: 5120 ns (budget 50.0 us)` and `0`.
-> 4. Real QNX data, still without a target: `make gate` (ratio gate on the committed recording), or replay it in the dashboard with `python3 -m pulseviz web --source file:../docs/runs/run-20261204-tcg-1proc-1.jsonl`.
+> 4. Self-healing and the trace detector, still without a target: `make heal-sim` (SIMULATED: baseline, fault, mitigation, before/after) and `make inversions` (the real fixed-priority kernel trace: 2 episodes).
+> 5. Real QNX data, still without a target: `make gate` (ratio gate on the committed recording), or replay it in the dashboard with `python3 -m pulseviz web --source file:../docs/runs/run-20261204-tcg-1proc-1.jsonl`.
 
 ## Build and run (QNX version, target, toolchain)
 - QNX SDP 8.0 (QNX Everywhere), target **QEMU x86_64** (QNX 8.0 QEMU image), toolchain **qcc / gcc_ntox86_64**, GNU make.
@@ -118,6 +134,7 @@ SIMULATED everywhere.
 - One flag, one sweep, and a 22x difference in the median round trip, reproduced in three runs and visible in the kernel trace.
 - The probe is usable without the host tool: anything that can `cat` a file can read it.
 - Latency budgets as unit tests.
+- A closed loop on a real QNX target: the supervisor finds the inversion, fixes it live and proves it (5x to 28x on the median, three runs).
 
 ## What we learned
 - The mechanism is visible even through full software emulation. With inheritance, the median stays in the same histogram bucket
@@ -130,8 +147,8 @@ SIMULATED everywhere.
   and the image's sshd crashes under TCG `-cpu max`, so the serial console + the probe's TCP stream became the workflow.
 
 ## What's next
-Raspberry Pi 4 numbers (`ARCH=aarch64le`) for absolute budgets, the pulse metric in two-process mode, a trace view inside the
-dashboard, and a GitHub Action that boots a QEMU target and runs the gate on a fresh measurement instead of a recording.
+Raspberry Pi 4 numbers (`ARCH=aarch64le`) for absolute budgets, the pulse metric in two-process mode, a `SchedSet()`-based mitigation
+for servers we do not own, running the detector on unfiltered system-wide traces, and a GitHub Action that boots a QEMU target and runs the gate on a fresh measurement instead of a recording.
 
 ## Built with
 c, qnx-neutrino, qnx-sdp-8.0, qcc, resource-manager, name_attach, tracelogger, qemu, python, http.server, curses, github-actions, claude (optional explain)

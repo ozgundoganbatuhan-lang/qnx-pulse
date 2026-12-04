@@ -11,7 +11,7 @@ flag, then exposes live data as a file through a resource manager. The target is
 
 **You need:** QNX SDP 8.0 (free QNX Everywhere license), a Linux or Windows x86_64 host (or an Intel Mac with Docker, see
 `docs/SETUP.md`), and QEMU. Steps 1 to 5 need only the three files in `codelab/code/` (`ping.c`, `pingdev.c`, `Makefile`):
-copy that folder anywhere and work there. Step 6 uses the rest of the repository and is optional.
+copy that folder anywhere and work there. Steps 6 and 7 use the rest of the repository and are optional.
 
 | Step | Topic | Time |
 |---|---|---|
@@ -21,6 +21,7 @@ copy that folder anywhere and work there. Step 6 uses the rest of the repository
 | 4 | Fix it with one flag | 1 min |
 | 5 | Publish data with a resource manager | 3 min |
 | 6 | See it as histograms (qnx-pulse, optional) | 2 min |
+| 7 | From diagnosis to self-healing (optional) | 3 min |
 | | Troubleshooting | |
 
 ---
@@ -195,6 +196,43 @@ with `name_open()`. The result is the same: inheritance follows the message acro
 
 No QNX target? `python3 -m pulseviz web --source sim` runs the same dashboard on a physics model of this experiment.
 
+## Step 7: From diagnosis to self-healing (3 min, optional)
+
+Two more tools in `host/` close the loop: one finds the inversion in a kernel trace, the other fixes it on a running target and
+measures the effect.
+
+**Find it in a kernel trace.** Record the fixed-priority scenario with the kernel's own event log, print it as text, and let
+pulseviz look for episodes where the prio-40 client is blocked on the prio-10 server while the prio-20 hog holds the CPU:
+
+```sh
+# target (as root): 1 s of scheduler + IPC events while qnx-pulse runs 'mode fixed; load on'
+tracelogger -w -F1 -F2 -s 1 -f /dev/shmem/fix.kev
+traceprinter -p "%t CPU:%02C %Z:%z" -f /dev/shmem/fix.kev > /tmp/fix.txt
+# host (copy fix.txt over, or use the committed trace of exactly this run)
+cd host && python3 -m pulseviz inversions ../docs/evidence/trace-3-fixed-load.txt
+python3 -m pulseviz gate --trace ../docs/evidence/trace-2-inherit-load.txt --max-inversions 0   # PASS: inheriting channel
+```
+
+The committed fixed-priority trace gives **2 episodes (215 µs and 5.64 ms)**, each naming the client (tid 5, prio 40), the server
+stuck at prio 10 (tid 3) and the preempting hog (tid 4, prio 20), with the hint to remove `_NTO_CHF_FIXED_PRIORITY`. The two
+inheriting traces give 0. The detector reads any `traceprinter` dump, so try it on a trace of your own system. Add `--json` for
+scripts, or start the dashboard with `--trace <file>` to see the episodes on a per-thread timeline.
+
+**Heal it live.** With the probe from Step 6 running on the target:
+
+```sh
+cd host && python3 -m pulseviz heal --source tcp:<target-ip>:7311 --inject --once --log heal.jsonl
+```
+
+`--inject` takes an inheriting baseline first, then switches the probe to `mode fixed` (the fault). The supervisor sees the
+pattern, sends `sweep 0; mode inherit` through the probe's control path (the same as `echo 'mode inherit' > /dev/pulse/ctl`), and
+prints a heal event with the median and p99 before and after and the source line to change. Measured on QNX 8.0 in QEMU TCG, three
+runs: median 3.41 ms → 163.8 µs, 852 µs → 163.8 µs and 4.19 ms → 147.5 µs (`docs/evidence/heal-qnx-qemu-tcg.txt`). Compare the
+ratio, not the absolute times. In the dashboard, `python3 -m pulseviz web --source tcp:<target-ip>:7311 --heal` shows a heal marker
+and a before/after card. No target? `make heal-sim` runs the same flow on simulated data.
+
+The live switch works because qnx-pulse owns both channels. In your own code the fix is the one from Step 4: drop the flag.
+
 ## Troubleshooting
 
 | Symptom | Cause and fix |
@@ -213,6 +251,7 @@ No QNX target? `python3 -m pulseviz web --source sim` runs the same dashboard on
 - QNX IPC is synchronous and copy-based, and it is how every QNX service works.
 - **Priority inheritance** through message passing protects high-priority clients from medium-priority load. One flag removes it.
 - A **resource manager** turns your process into a filesystem object any tool can read or write.
+- A kernel trace shows each inversion episode, and a supervisor can detect, mitigate and measure it while the system runs.
 
 **Next:** run the experiment on a Raspberry Pi 4 (`make ARCH=aarch64le`), lower the clock period with `qnx-pulse -k 100000`, and
 trace a run with `tracelogger` to see the priority boost event by event. `docs/evidence/trace-priority-inheritance.md` shows such a

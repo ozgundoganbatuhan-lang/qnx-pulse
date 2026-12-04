@@ -13,9 +13,11 @@ screen shows a different ratio in your take. Do not quote p99 as a single number
 
 [1:20–1:50] Here is the inversion. With _NTO_CHF_FIXED_PRIORITY, the low-priority server waits behind the hog, so the high-priority client's median round trip is about twenty-two times slower. With QNX's default priority inheritance, the server is boosted to the client's priority, and the median does not move. Same code, one channel flag.
 
-[1:50–2:05] You can drive it from the target shell too. The dashboard follows.
+[1:50–2:00] You can drive it from the target shell too. The dashboard follows.
 
-[2:05–2:25] Then make it a test. pulseviz gate turns a recorded run into a CI check that fails the build when a latency budget or ratio is broken.
+[2:00–2:15] Then make it a test. pulseviz gate turns a recorded run into a CI check that fails the build when a latency budget or ratio is broken.
+
+[2:15–2:25] Finally, self-healing. pulseviz spots the inversion live, switches back to inheritance, measures before and after, and names the line to fix.
 
 [2:25–2:40] Rule-based findings name the QNX mechanism behind each anomaly: inversion, timer granularity, VM noise. An optional AI explanation summarises a run for the team.
 

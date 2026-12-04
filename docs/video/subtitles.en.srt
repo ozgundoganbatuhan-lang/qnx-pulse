@@ -96,52 +96,61 @@ and the median does not move.
 Same code, one channel flag.
 
 22
-00:01:50,000 --> 00:01:59,444
+00:01:50,000 --> 00:01:55,000
 You can drive it
 from the target shell too.
 
 23
-00:01:59,444 --> 00:02:05,000
+00:01:55,000 --> 00:02:00,000
 The dashboard follows.
 
 24
-00:02:05,000 --> 00:02:08,810
+00:02:00,000 --> 00:02:02,500
 Then make it a test.
 
 25
-00:02:08,810 --> 00:02:16,701
+00:02:02,500 --> 00:02:08,500
 pulseviz gate turns a recorded run
 into a CI check
 
 26
-00:02:16,701 --> 00:02:25,000
+00:02:08,500 --> 00:02:15,000
 that fails the build when a latency
 budget or ratio is broken.
 
 27
+00:02:15,000 --> 00:02:19,500
+Finally, self-healing. pulseviz spots
+the inversion live,
+
+28
+00:02:19,500 --> 00:02:25,000
+switches back to inheritance, measures before
+and after, and names the line to fix.
+
+29
 00:02:25,000 --> 00:02:30,820
 Rule-based findings name the QNX mechanism
 behind each anomaly:
 
-28
+30
 00:02:30,820 --> 00:02:34,672
 inversion, timer granularity, VM noise.
 
-29
+31
 00:02:34,672 --> 00:02:40,000
 An optional AI explanation
 summarises a run for the team.
 
-30
+32
 00:02:40,000 --> 00:02:44,959
 A 15-minute codelab walks through
 the same experiment
 
-31
+33
 00:02:44,959 --> 00:02:47,561
 from a short C program.
 
-32
+34
 00:02:47,561 --> 00:02:50,000
 Code is MIT on GitHub.
-
