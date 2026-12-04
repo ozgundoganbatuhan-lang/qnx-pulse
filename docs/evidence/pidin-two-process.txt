@@ -1,0 +1,15 @@
+# QNX 8.0 (QEMU x86_64, TCG), two-process mode: qnx-pulse -x -q -r 200 -l -m inherit -p 0 &
+# sleep 6; pidin -p qnx-pulse; ls /dev/name/local
+     pid tid name                         prio STATE          Blocked
+  696322   1 system/bin/qnx-pulse          10r NANOSLEEP
+  696322   2 system/bin/qnx-pulse          20f READY
+  696322   3 system/bin/qnx-pulse          40f NANOSLEEP
+  696322   4 system/bin/qnx-pulse          10r RECEIVE        1
+  700431   1 system/bin/qnx-pulse          40f RECEIVE        1
+  700431   2 system/bin/qnx-pulse          10f RECEIVE        2
+qnx-pulse-fixed  qnx-pulse-inherit
+# pid 696322 = client process: tid 2 = load (20f), tid 3 = client (40f), tid 4 = resmgr.
+# pid 700431 = server process started with posix_spawnp(): tid 1 = server on the inheriting
+#   channel, base prio 10, shown at 40f because it inherited the client's priority across the
+#   process boundary; tid 2 = server on the _NTO_CHF_FIXED_PRIORITY channel, stays at 10f.
+# /dev/name/local holds the two names registered with name_attach().

@@ -1,0 +1,18 @@
+# QNX 8.0 (QEMU x86_64, TCG), qnx-pulse running with -S 10 (sweep)
+# ls -l /dev/pulse; pidin -p qnx-pulse
+total 0
+--w--w----  1 root root 0 2026-12-04 03:24 ctl
+-r--r--r--  1 root root 0 2026-12-04 03:24 hist.json
+-r--r--r--  1 root root 0 2026-12-04 03:24 stats
+     pid tid name                         prio STATE          Blocked
+  622594   1 system/bin/qnx-pulse          10r NANOSLEEP
+  622594   2 system/bin/qnx-pulse          40f RECEIVE        1
+  622594   3 system/bin/qnx-pulse          10f RECEIVE        2
+  622594   4 system/bin/qnx-pulse          20f READY
+  622594   5 system/bin/qnx-pulse          40f NANOSLEEP
+  622594   6 system/bin/qnx-pulse          10r RECEIVE        3
+  622594   7 system/bin/qnx-pulse          10r REPLY          163853
+# tid 2 = inheriting-channel server: base prio 10, shown at 40f because it
+#         inherited the client's priority from the last message (QNX keeps it
+#         until the next receive). tid 3 = fixed-priority server stays at 10f.
+# tid 4 = load (20f), tid 5 = client (40f), tid 6 = resmgr, tid 7 = TCP stream.

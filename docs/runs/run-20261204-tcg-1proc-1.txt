@@ -1,0 +1,14 @@
+scenario      metric         n        p50        p99      p99.9        max
+inherit/idle  ipc         3521   163.8 us    1.70 ms    5.24 ms    6.29 ms
+inherit/idle  pulse       3521   213.0 us    2.36 ms    7.34 ms   10.60 ms
+inherit/idle  wake        3521    2.36 ms   13.63 ms   41.94 ms   80.01 ms
+inherit/load  ipc         3195   163.8 us    1.31 ms    7.34 ms   13.63 ms
+inherit/load  pulse       3195   229.4 us    2.62 ms   27.26 ms   84.37 ms
+inherit/load  wake        3195    2.10 ms   37.75 ms  109.05 ms  159.42 ms
+fixed/idle    ipc         3544   180.2 us    7.86 ms   41.94 ms   91.07 ms
+fixed/idle    pulse       3544   163.8 us    3.15 ms   20.97 ms   37.27 ms
+fixed/idle    wake        3544    2.10 ms   14.68 ms   37.75 ms   88.14 ms
+fixed/load    ipc         1827    2.88 ms   50.33 ms  134.22 ms  172.66 ms
+fixed/load    pulse       1827   106.5 us   29.36 ms   75.50 ms   89.04 ms
+fixed/load    wake        1827    2.88 ms   54.53 ms  134.22 ms  169.61 ms
+verdict: PRIORITY INVERSION without inheritance: p99 RTT 50.33 ms vs 1.31 ms (38x). QNX priority inheritance bounds the server's latency.

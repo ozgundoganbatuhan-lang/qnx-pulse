@@ -1,0 +1,39 @@
+# Trace 1: the first MsgSend after start-up boosts the server from priority 10 to 40 (pid 3526671: tid 2 = inheriting server, tid 5 = client)
+# QNX 8.0.0 x86_64 (procnto-smp-instr) in QEMU TCG, captured 2026-12-04 with tracelogger, printed on the target with traceprinter.
+# tracelogger -w -F1 -F2 -s 3 -f /dev/shmem/boot.kev &  qnx-pulse -q -r 20 -l -m inherit -p 0 &   then: traceprinter -p '%t CPU:%02C %Z:%z' | grep -e 'pid:3526671 tid:[25] ' -e 'COMM:.*_MESSAGE.*pid:3526671'
+# Lines are unedited traceprinter output, filtered with grep to the qnx-pulse process. Time format: seconds.milliseconds.microseconds.
+
+1.206.393us CPU:00 THREAD:THREADY pid:3526671 tid:2 priority:10 policy:1
+1.206.475us CPU:00 THREAD:THRUNNING pid:3526671 tid:2 priority:10 policy:1
+1.206.682us CPU:00 THREAD:THRECEIVE pid:3526671 tid:2 priority:10 policy:1
+...  (client thread start-up omitted)
+1.283.966us CPU:00 THREAD:THREADY pid:3526671 tid:5 priority:40 policy:1
+1.284.324us CPU:00 THREAD:THRUNNING pid:3526671 tid:5 priority:40 policy:1
+1.284.717us CPU:00 THREAD:THNANOSLEEP pid:3526671 tid:5 priority:40 policy:1
+1.343.782us CPU:00 SYSTEM:TIMER pid:3526671 tid:5 timer_id:-1 flags:0x00000003 ACTIVE ABSOLUTE
+1.343.821us CPU:00 THREAD:THREADY pid:3526671 tid:5 priority:40 policy:1
+1.344.001us CPU:00 THREAD:THRUNNING pid:3526671 tid:5 priority:40 policy:1
+1.346.020us CPU:00 COMM:SND_MESSAGE rcvid:0x00040001 pid:3526671
+1.346.206us CPU:00 THREAD:THREPLY pid:3526671 tid:5 priority:40 policy:1
+1.346.219us CPU:00 THREAD:THRUNNING pid:3526671 tid:2 priority:40 policy:1
+1.346.241us CPU:00 COMM:REC_MESSAGE rcvid:0x00040001 pid:3526671
+1.346.433us CPU:00 COMM:REPLY_MESSAGE tid:5 pid:3526671
+1.346.446us CPU:00 THREAD:THREADY pid:3526671 tid:5 priority:40 policy:1
+1.346.529us CPU:00 THREAD:THRECEIVE pid:3526671 tid:2 priority:40 policy:1
+1.346.543us CPU:00 THREAD:THRUNNING pid:3526671 tid:5 priority:40 policy:1
+1.346.797us CPU:00 THREAD:THREADY pid:3526671 tid:2 priority:40 policy:1
+1.347.338us CPU:00 THREAD:THNANOSLEEP pid:3526671 tid:5 priority:40 policy:1
+1.347.346us CPU:00 THREAD:THRUNNING pid:3526671 tid:2 priority:40 policy:1
+1.347.785us CPU:00 THREAD:THRECEIVE pid:3526671 tid:2 priority:40 policy:1
+1.383.425us CPU:00 SYSTEM:TIMER pid:3526671 tid:5 timer_id:-1 flags:0x00000003 ACTIVE ABSOLUTE
+1.383.443us CPU:00 THREAD:THREADY pid:3526671 tid:5 priority:40 policy:1
+1.383.526us CPU:00 THREAD:THRUNNING pid:3526671 tid:5 priority:40 policy:1
+1.383.684us CPU:00 COMM:SND_MESSAGE rcvid:0x00040001 pid:3526671
+1.383.739us CPU:00 THREAD:THREPLY pid:3526671 tid:5 priority:40 policy:1
+1.383.753us CPU:00 THREAD:THRUNNING pid:3526671 tid:2 priority:40 policy:1
+1.383.774us CPU:00 COMM:REC_MESSAGE rcvid:0x00040001 pid:3526671
+1.383.820us CPU:00 COMM:REPLY_MESSAGE tid:5 pid:3526671
+1.383.833us CPU:00 THREAD:THREADY pid:3526671 tid:5 priority:40 policy:1
+1.383.873us CPU:00 THREAD:THRECEIVE pid:3526671 tid:2 priority:40 policy:1
+1.383.884us CPU:00 THREAD:THRUNNING pid:3526671 tid:5 priority:40 policy:1
+1.383.947us CPU:00 THREAD:THREADY pid:3526671 tid:2 priority:40 policy:1

@@ -1,0 +1,324 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>qnx-pulse</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 16 16%27%3E%3Cpath d=%27M1 9h4l2-6 2 10 2-4h4%27 fill=%27none%27 stroke=%27%230e7c66%27 stroke-width=%272%27/%3E%3C/svg%3E">
+<style>
+:root{
+  --bg:#f6f5f2;--panel:#ffffff;--ink:#16181d;--muted:#5d6470;--line:#e3e1dc;
+  --accent:#0e7c66;--on-accent:#ffffff;--warn:#9a5b00;--crit:#c0392b;--ok:#1f8a4c;
+  --s0:#2f6fdf;--s1:#0e9f8a;--s2:#c98a00;--s3:#d1435b;
+  --mono:ui-monospace,"SF Mono",Menlo,Consolas,monospace;
+  --sans:-apple-system,BlinkMacSystemFont,"Segoe UI",Inter,Roboto,sans-serif;
+}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){
+  --bg:#0d0f12;--panel:#15181d;--ink:#e9ebee;--muted:#949ba6;--line:#262a31;
+  --accent:#3fd0b0;--on-accent:#0d0f12;--warn:#f0a43a;--crit:#ff6b6b;--ok:#4cd98a;
+  --s0:#6ea0ff;--s1:#3fd0b0;--s2:#f0c04a;--s3:#ff6b86;}}
+:root[data-theme="dark"]{
+  --bg:#0d0f12;--panel:#15181d;--ink:#e9ebee;--muted:#949ba6;--line:#262a31;
+  --accent:#3fd0b0;--on-accent:#0d0f12;--warn:#f0a43a;--crit:#ff6b6b;--ok:#4cd98a;
+  --s0:#6ea0ff;--s1:#3fd0b0;--s2:#f0c04a;--s3:#ff6b86;}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:14px/1.5 var(--sans);-webkit-font-smoothing:antialiased}
+.wrap{max-width:1180px;margin:0 auto;padding:24px 16px 48px}
+header{display:flex;align-items:center;gap:14px;flex-wrap:wrap;margin-bottom:18px}
+.logo{font:600 20px var(--mono);letter-spacing:-.02em}
+.logo b{color:var(--accent)}
+.badge{font:600 11px var(--mono);padding:3px 8px;border-radius:999px;border:1px solid var(--line);color:var(--muted);text-transform:uppercase;letter-spacing:.06em}
+.badge.live{color:var(--ok);border-color:currentColor}
+.badge.sim{color:var(--warn);border-color:currentColor}
+.status{color:var(--muted);font:12px var(--mono);flex:1;min-width:200px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.grid{display:grid;grid-template-columns:1fr 320px;gap:16px}
+@media (max-width:900px){.grid{grid-template-columns:1fr}}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:16px 18px}
+.card h2{font-size:12px;font-weight:600;color:var(--muted);text-transform:uppercase;letter-spacing:.08em;margin:0 0 12px}
+.verdict{font-size:17px;font-weight:600;line-height:1.35;margin:0}
+.verdict.crit{color:var(--crit)} .verdict.ok{color:var(--ok)}
+.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.seg{display:inline-flex;border:1px solid var(--line);border-radius:10px;overflow:hidden}
+.seg button{border:0;border-right:1px solid var(--line);background:transparent;color:var(--ink);padding:7px 12px;font:500 13px var(--sans);cursor:pointer;min-height:36px}
+.seg button:last-child{border-right:0}
+.seg button[aria-pressed="true"]{background:var(--ink);color:var(--panel)}
+.btn{border:1px solid var(--line);background:transparent;color:var(--ink);border-radius:10px;padding:7px 12px;font:500 13px var(--sans);cursor:pointer;min-height:36px}
+.btn:hover,.seg button:hover{border-color:var(--muted)}
+.btn.primary{background:var(--accent);border-color:var(--accent);color:var(--on-accent)}
+label.small{font-size:12px;color:var(--muted);display:flex;flex-direction:column;gap:4px}
+select,input{background:var(--panel);color:var(--ink);border:1px solid var(--line);border-radius:8px;padding:6px 8px;font:13px var(--mono)}
+.chart-head{display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:8px}
+canvas{width:100%;height:300px;display:block}
+.legend{display:flex;gap:14px;flex-wrap:wrap;font:12px var(--mono);color:var(--muted);margin-top:8px}
+.legend i{display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:6px;vertical-align:-1px}
+table{width:100%;border-collapse:collapse;font:12.5px var(--mono)}
+th,td{text-align:right;padding:7px 6px;border-bottom:1px solid var(--line);white-space:nowrap}
+th{color:var(--muted);font-weight:500}
+th:first-child,td:first-child{text-align:left}
+tr.cur td{font-weight:700}
+.tablewrap{overflow-x:auto}
+.find{border-left:3px solid var(--line);padding:6px 0 6px 10px;margin:0 0 10px}
+.find b{display:block;font-size:13px}
+.find p{margin:2px 0 0;color:var(--muted);font-size:12.5px}
+.find.critical{border-color:var(--crit)} .find.warn{border-color:var(--warn)} .find.ok{border-color:var(--ok)}
+.kv{display:grid;grid-template-columns:auto 1fr;gap:4px 12px;font:12.5px var(--mono)}
+.kv span:nth-child(odd){color:var(--muted)}
+.toast{font:12px var(--mono);color:var(--muted);min-height:18px;margin-top:8px}
+.note{margin:0 0 10px;color:var(--muted);font-size:12.5px}
+.explain{white-space:pre-wrap;font:12.5px/1.5 var(--sans);margin:10px 0 0;padding:10px 12px;border:1px solid var(--line);border-radius:10px;background:var(--bg)}
+.axis{font:11px var(--mono);color:var(--muted);text-align:center;margin-top:2px}
+td.na{color:var(--muted)}
+.btn[disabled]{opacity:.6;cursor:default}
+.stack{display:flex;flex-direction:column;gap:16px}
+footer{margin-top:24px;color:var(--muted);font-size:12px}
+footer code{font-family:var(--mono)}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <div class="logo">qnx<b>-</b>pulse</div>
+    <span id="badge" class="badge">connecting</span>
+    <div id="status" class="status"></div>
+    <button class="btn" id="theme" aria-label="Toggle theme">◐</button>
+  </header>
+
+  <div class="grid">
+    <div class="stack">
+      <div class="card">
+        <h2>Verdict</h2>
+        <p id="verdict" class="verdict">Waiting for data…</p>
+        <p id="median" class="note" style="margin:8px 0 0"></p>
+      </div>
+
+      <div class="card">
+        <div class="chart-head">
+          <div class="seg" id="metricSeg" role="group" aria-label="Metric">
+            <button data-m="ipc" aria-pressed="true">MsgSend RTT</button>
+            <button data-m="pulse" aria-pressed="false">Pulse one-way</button>
+            <button data-m="wake" aria-pressed="false">Timer wake-up</button>
+          </div>
+          <div class="seg" id="viewSeg" role="group" aria-label="View">
+            <button data-v="ccdf" aria-pressed="true">Tail (exceedance)</button>
+            <button data-v="pdf" aria-pressed="false">Distribution</button>
+          </div>
+        </div>
+        <canvas id="chart" aria-label="Latency chart"></canvas>
+        <div class="axis" id="axis"></div>
+        <div class="legend" id="legend"></div>
+      </div>
+
+      <div class="card">
+        <h2>Percentiles</h2>
+        <div class="tablewrap"><table id="tbl"></table></div>
+      </div>
+    </div>
+
+    <div class="stack">
+      <div class="card">
+        <h2>Experiment</h2>
+        <div id="replayNote" hidden>
+          <p class="note">Recording replay: this run is finished, so the controls are off. Settings stored in the recording:</p>
+          <div class="kv" id="replayCfg"></div>
+        </div>
+        <div id="controls">
+        <div class="row" style="margin-bottom:10px">
+          <div class="seg" id="modeSeg" role="group" aria-label="Channel mode">
+            <button data-c="mode inherit">Inherit</button>
+            <button data-c="mode fixed">Fixed prio</button>
+          </div>
+          <div class="seg" id="loadSeg" role="group" aria-label="Background load">
+            <button data-c="load off">Idle</button>
+            <button data-c="load on">Load</button>
+          </div>
+        </div>
+        <div class="row" style="margin-bottom:10px">
+          <label class="small">Rate (Hz)
+            <select id="rate"><option>100</option><option>500</option><option selected>1000</option><option>2000</option><option>5000</option></select></label>
+          <label class="small">Payload (B)
+            <select id="size"><option>16</option><option selected>64</option><option>1024</option><option>8192</option><option>65536</option></select></label>
+          <label class="small">Load duty
+            <select id="duty"><option>50</option><option>75</option><option selected>90</option><option>99</option></select></label>
+        </div>
+        <div class="row">
+          <button class="btn primary" id="sweep">Sweep all 4 (5 s each)</button>
+          <button class="btn" id="reset">Reset</button>
+        </div>
+        <div class="toast" id="toast"></div>
+        </div>
+      </div>
+
+      <div class="card">
+        <h2>Findings</h2>
+        <div id="findings"></div>
+        <button class="btn" id="explain">Explain this run</button>
+        <pre id="explainOut" class="explain" hidden></pre>
+      </div>
+
+      <div class="card">
+        <h2>Target</h2>
+        <div class="kv" id="kv"></div>
+      </div>
+    </div>
+  </div>
+  <footer>Probe threads: client prio 40 → MsgSend → server prio 10, CPU hog prio 20, all pinned to one CPU.
+    Control from the target shell: <code>echo 'mode fixed' &gt; /dev/pulse/ctl</code></footer>
+</div>
+
+<script>
+"use strict";
+const SCEN = ["inherit/idle","inherit/load","fixed/idle","fixed/load"];
+const SUB = 8, MIN_SHIFT = 5, OCT = 24, NB = OCT*SUB + 2;
+const lower = i => i <= 0 ? 0 : i >= NB-1 ? 2**(MIN_SHIFT+OCT) : (SUB + (i-1)%SUB) * 2**(Math.floor((i-1)/SUB) + MIN_SHIFT - 3);
+const upper = i => i <= 0 ? 32 : i >= NB-1 ? 2**(MIN_SHIFT+OCT+1) : (SUB + (i-1)%SUB + 1) * 2**(Math.floor((i-1)/SUB) + MIN_SHIFT - 3);
+const fmt = ns => ns < 1e4 ? `${ns.toFixed(0)} ns` : ns < 1e6 ? `${(ns/1e3).toFixed(1)} µs` : `${(ns/1e6).toFixed(2)} ms`;
+const $ = id => document.getElementById(id);
+const css = v => getComputedStyle(document.documentElement).getPropertyValue(v).trim();
+
+const tick = ns => ns < 1e3 ? `${ns} ns` : ns < 1e6 ? `${ns/1e3} µs` : ns < 1e9 ? `${ns/1e6} ms` : `${ns/1e9} s`;
+const pctLabel = p => `${+(p*100).toPrecision(2)}%`;
+const P999_MIN_N = 10000;   // below this, p99.9 rests on fewer than 10 samples
+
+let metric = "ipc", view = "ccdf", last = null, readonly = false;
+
+async function ctl(cmd){
+  try{
+    const r = await fetch("/api/ctl",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({cmd})});
+    const j = await r.json();
+    $("toast").textContent = `${cmd} → ${j.msg}`;
+  }catch(e){ $("toast").textContent = `${cmd} → ${e}`; }
+  poll();
+}
+
+function seg(id, attr, onPick){
+  $(id).querySelectorAll("button").forEach(b => b.addEventListener("click", () => onPick(b.dataset[attr], b)));
+}
+seg("metricSeg","m",(m)=>{metric=m; mark("metricSeg","m",m); draw();});
+seg("viewSeg","v",(v)=>{view=v; mark("viewSeg","v",v); draw();});
+seg("modeSeg","c",ctl); seg("loadSeg","c",ctl);
+function mark(id, attr, val){ $(id).querySelectorAll("button").forEach(b => b.setAttribute("aria-pressed", String(b.dataset[attr]===val))); }
+$("rate").onchange = e => ctl(`rate ${e.target.value}`);
+$("size").onchange = e => ctl(`size ${e.target.value}`);
+$("duty").onchange = e => ctl(`duty ${e.target.value}`);
+$("reset").onclick = () => ctl("reset");
+$("sweep").onclick = () => ctl(last && last.cfg.sweep ? "sweep 0" : "reset; sweep 5");
+$("explain").onclick = async () => {
+  const b = $("explain"), out = $("explainOut");
+  b.disabled = true; b.textContent = "Explaining…";
+  try{
+    const r = await fetch("/api/explain",{method:"POST"}); const j = await r.json();
+    out.textContent = (j.ai ? "Claude's explanation (aggregate percentiles only were sent):\n\n" : "") + j.text;
+  }catch(e){ out.textContent = `Could not reach the pulseviz server: ${e}`; }
+  out.hidden = false; b.disabled = false; b.textContent = "Explain this run";
+};
+$("theme").onclick = () => {
+  const r = document.documentElement, dark = matchMedia("(prefers-color-scheme: dark)").matches;
+  const cur = r.dataset.theme || (dark ? "dark" : "light");
+  r.dataset.theme = cur === "dark" ? "light" : "dark";
+  try{ localStorage.setItem("pv-theme", r.dataset.theme); }catch(e){}
+  draw();
+};
+try{ const t = localStorage.getItem("pv-theme"); if(t) document.documentElement.dataset.theme = t; }catch(e){}
+
+async function poll(){
+  try{
+    const r = await fetch("/api/snapshot"); const j = await r.json();
+    $("status").textContent = j.status;
+    const b = $("badge");
+    if(!j.snapshot){ b.textContent="waiting"; b.className="badge"; return; }
+    last = j.snapshot;
+    const sim = last.src === "sim";
+    const replay = readonly = !!j.readonly;
+    b.textContent = sim ? "simulated" : replay ? "qnx 8.0 recording" : "live qnx";
+    b.className = "badge " + (sim ? "sim" : "live");
+    render(j);
+  }catch(e){ $("status").textContent = "dashboard lost the pulseviz server"; }
+}
+
+function render(j){
+  const s = j.snapshot, c = s.cfg;
+  const v = $("verdict");
+  v.textContent = s.verdict;
+  v.className = "verdict " + (s.verdict.startsWith("PRIORITY") ? "crit" : s.verdict.startsWith("no inversion") ? "ok" : "");
+  const il = s.scen[1].ipc, fl = s.scen[3].ipc;
+  $("median").textContent = (il.n >= 100 && fl.n >= 100)
+    ? `Median round trip under load: ${fmt(fl.p50)} without inheritance vs ${fmt(il.p50)} with it (${(fl.p50/Math.max(il.p50,1)).toFixed(0)}x). The median is the robust number; p99 needs many samples.`
+    : "";
+  mark("modeSeg","c",`mode ${c.mode}`); mark("loadSeg","c",`load ${c.load ? "on":"off"}`);
+  for (const k of ["rate","size","duty"]) {
+    const el=$(k); if(document.activeElement===el) continue;
+    if(![...el.options].some(o=>o.value==String(c[k]))) el.add(new Option(String(c[k])));   // show the target's real value
+    el.value=String(c[k]);
+  }
+  $("controls").hidden = readonly; $("replayNote").hidden = !readonly;
+  if(readonly) $("replayCfg").innerHTML = [["rate",`${c.rate} Hz`],["payload",`${c.size} B`],["load duty",`${c.duty} %`],["sweep",c.sweep?`${c.sweep} s per scenario`:"off"]]
+    .map(([k,v]) => `<span>${k}</span><span>${esc(String(v))}</span>`).join("");
+  $("sweep").textContent = c.sweep ? `Stop sweep (${c.sweep} s)` : "Sweep all 4 (5 s each)";
+  const cur = (c.mode==="fixed"?2:0) + (c.load?1:0);
+  let h = `<tr><th>scenario</th><th>n</th><th>p50</th><th>p99</th><th>p99.9</th><th>max</th></tr>`;
+  s.scen.forEach((sc,i) => {
+    const m = sc[metric];
+    h += `<tr class="${i===cur?"cur":""}"><td><i style="display:inline-block;width:8px;height:8px;border-radius:2px;margin-right:8px;background:${css("--s"+i)}"></i>${sc.id}${i===cur?" ◂":""}</td>
+      <td>${m.n.toLocaleString("en-US")}</td><td>${m.n?fmt(m.p50):"–"}</td><td>${m.n?fmt(m.p99):"–"}</td>${m.n>=P999_MIN_N?`<td>${fmt(m.p999)}</td>`:`<td class="na" title="p99.9 needs at least ${P999_MIN_N.toLocaleString("en-US")} samples">–</td>`}<td>${m.n?fmt(m.max):"–"}</td></tr>`;
+  });
+  $("tbl").innerHTML = h;
+  $("findings").innerHTML = j.findings.map(f => `<div class="find ${f.severity}"><b>${esc(f.title)}</b><p>${esc(f.detail)}</p></div>`).join("");
+  const kv = [["host",s.host],["uptime",`${s.uptime_s.toFixed(0)} s`],["priorities",`client ${c.prio.client} · load ${c.prio.load} · server ${c.prio.server}`],
+              ["cpu pin",c.cpu],["processes",c.procs===2?"2 (name_attach / name_open)":"1 (threads)"],["cycles/s",Number(s.cps).toLocaleString("en-US")],["overruns",s.overruns],["last ctl",s.last_cmd ? `${s.last_cmd} → ${s.last_result}` : "–"]];
+  $("kv").innerHTML = kv.map(([k,v]) => `<span>${k}</span><span>${esc(String(v))}</span>`).join("");
+  draw();
+}
+function esc(t){ return t.replace(/[&<>"]/g, ch => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[ch])); }
+
+function draw(){
+  const cv = $("chart"), dpr = window.devicePixelRatio || 1;
+  const W = cv.clientWidth, H = cv.clientHeight;
+  cv.width = W*dpr; cv.height = H*dpr;
+  const g = cv.getContext("2d"); g.setTransform(dpr,0,0,dpr,0,0); g.clearRect(0,0,W,H);
+  $("legend").innerHTML = SCEN.map((s,i)=>`<span><i style="background:${css("--s"+i)}"></i>${s}</span>`).join("");
+  if(!last) return;
+  const series = last.scen.map(sc => sc[metric]);
+  const idx = series.flatMap(m => m.b.map(b => b[0]));
+  $("axis").textContent = (metric==="ipc"?"round-trip time":metric==="pulse"?"pulse delivery time":"wake-up lateness") +
+    (view==="ccdf" ? " (log scale); y = share of samples slower than x" : " (log scale); y = share of samples per bucket");
+  if(!idx.length){ g.fillStyle = css("--muted"); g.font = "13px " + css("--sans"); g.fillText("No samples yet: press Sweep.", 16, 28); return; }
+  const L = 60, R = 28, T = 12, B = 26, pw = W-L-R, ph = H-T-B;
+  const x0 = Math.log10(Math.max(lower(Math.min(...idx)), 16)), x1 = Math.log10(upper(Math.max(...idx)));
+  const X = ns => L + (Math.log10(Math.max(ns,1)) - x0) / (x1 - x0) * pw;
+  let Y, yTicks;
+  if(view === "ccdf"){
+    const maxN = Math.max(...series.map(m=>m.n)), yMin = Math.log10(1/Math.max(maxN,10));
+    Y = p => T + (1 - (Math.log10(Math.max(p, 1e-9)) - yMin) / (0 - yMin)) * ph;
+    yTicks = []; for(let e=0; e>=Math.floor(yMin); e--) yTicks.push([10**e, pctLabel(10**e)]);
+  } else {
+    let mx = 0; series.forEach(m => m.b.forEach(([i,c]) => { mx = Math.max(mx, c/m.n); }));
+    Y = f => T + (1 - Math.sqrt(f/(mx||1))) * ph;
+    yTicks = [[mx,pctLabel(mx)],[mx/4,pctLabel(mx/4)],[0,"0%"]];
+  }
+  g.strokeStyle = css("--line"); g.fillStyle = css("--muted"); g.lineWidth = 1; g.font = "11px " + css("--mono");
+  for(let e=Math.ceil(x0); e<=Math.floor(x1); e++){
+    const x = X(10**e); g.beginPath(); g.moveTo(x,T); g.lineTo(x,T+ph); g.stroke();
+    g.textAlign = "center"; g.fillText(tick(10**e), x, T+ph+17);
+  }
+  g.textAlign = "right"; g.textBaseline = "middle";
+  yTicks.forEach(([v,lab]) => { const y=Y(v); g.beginPath(); g.moveTo(L,y); g.lineTo(L+pw,y); g.stroke(); g.fillText(lab, L-8, y); });
+  g.textAlign = "left"; g.textBaseline = "alphabetic";
+  series.forEach((m,si) => {
+    if(!m.n) return;
+    g.strokeStyle = css("--s"+si); g.lineWidth = 2; g.beginPath();
+    const bs = [...m.b].sort((a,b)=>a[0]-b[0]);
+    if(view === "ccdf"){
+      let rem = m.n; g.moveTo(X(lower(bs[0][0])), Y(1));
+      bs.forEach(([i,c]) => { g.lineTo(X(lower(i)), Y(rem/m.n)); rem -= c; g.lineTo(X(upper(i)), Y(Math.max(rem,0.5)/m.n)); });
+    } else {
+      g.moveTo(X(lower(bs[0][0])), Y(0));
+      bs.forEach(([i,c]) => { const f=c/m.n; g.lineTo(X(lower(i)), Y(f)); g.lineTo(X(upper(i)), Y(f)); g.lineTo(X(upper(i)), Y(0)); });
+    }
+    g.stroke();
+  });
+}
+addEventListener("resize", draw);
+poll(); setInterval(poll, 700);
+</script>
+</body>
+</html>

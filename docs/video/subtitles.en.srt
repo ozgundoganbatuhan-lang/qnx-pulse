@@ -1,0 +1,147 @@
+1
+00:00:00,000 --> 00:00:04,776
+A robot's control loop asks a server
+for data a thousand times a second.
+
+2
+00:00:04,776 --> 00:00:09,015
+On QNX, how long can that request take,
+and what makes it slow?
+
+3
+00:00:09,015 --> 00:00:12,000
+qnx-pulse answers that
+on your own target.
+
+4
+00:00:12,000 --> 00:00:14,866
+This is QNX 8.0 in QEMU.
+
+5
+00:00:14,866 --> 00:00:22,388
+qnx-pulse starts a prio-40 client
+and a prio-10 echo server on two channels,
+
+6
+00:00:22,388 --> 00:00:25,164
+plus a prio-20 CPU hog,
+
+7
+00:00:25,164 --> 00:00:30,000
+all pinned to one core
+with ThreadCtl runmask.
+
+8
+00:00:30,000 --> 00:00:34,176
+It is also a resource manager.
+
+9
+00:00:34,176 --> 00:00:42,527
+Results live in the QNX path space,
+so any shell tool can read them,
+
+10
+00:00:42,527 --> 00:00:50,000
+and you control the experiment
+by writing to /dev/pulse/ctl.
+
+11
+00:00:50,000 --> 00:00:56,400
+On the host, pulseviz connects over TCP.
+
+12
+00:00:56,400 --> 00:01:01,467
+The sweep runs four scenarios:
+
+13
+00:01:01,467 --> 00:01:10,933
+inheriting vs fixed-priority channel,
+with and without the hog.
+
+14
+00:01:10,933 --> 00:01:20,000
+The chart shows how often a round trip
+exceeds a given time.
+
+15
+00:01:20,000 --> 00:01:22,571
+Here is the inversion.
+
+16
+00:01:22,571 --> 00:01:25,743
+With _NTO_CHF_FIXED_PRIORITY,
+
+17
+00:01:25,743 --> 00:01:29,400
+the low-priority server
+waits behind the hog,
+
+18
+00:01:29,400 --> 00:01:35,400
+so the high-priority client's median
+round trip is about twenty-two times slower.
+
+19
+00:01:35,400 --> 00:01:40,400
+With QNX's default priority inheritance,
+the server is boosted
+
+20
+00:01:40,400 --> 00:01:46,914
+to the client's priority,
+and the median does not move.
+
+21
+00:01:46,914 --> 00:01:50,000
+Same code, one channel flag.
+
+22
+00:01:50,000 --> 00:01:59,444
+You can drive it
+from the target shell too.
+
+23
+00:01:59,444 --> 00:02:05,000
+The dashboard follows.
+
+24
+00:02:05,000 --> 00:02:08,810
+Then make it a test.
+
+25
+00:02:08,810 --> 00:02:16,701
+pulseviz gate turns a recorded run
+into a CI check
+
+26
+00:02:16,701 --> 00:02:25,000
+that fails the build when a latency
+budget or ratio is broken.
+
+27
+00:02:25,000 --> 00:02:30,820
+Rule-based findings name the QNX mechanism
+behind each anomaly:
+
+28
+00:02:30,820 --> 00:02:34,672
+inversion, timer granularity, VM noise.
+
+29
+00:02:34,672 --> 00:02:40,000
+An optional AI explanation
+summarises a run for the team.
+
+30
+00:02:40,000 --> 00:02:44,959
+A 15-minute codelab walks through
+the same experiment
+
+31
+00:02:44,959 --> 00:02:47,561
+from a short C program.
+
+32
+00:02:47,561 --> 00:02:50,000
+Code is MIT on GitHub.
+

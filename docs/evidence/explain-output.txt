@@ -1,0 +1,14 @@
+# pulseviz explain: real output from the Anthropic API (not edited)
+# date:    2026-12-04
+# command: cd host && python3 -m pulseviz explain --source file:../docs/runs/run-20261204-tcg-1proc-1.json
+# model:   claude-opus-5-5 (host/pulseviz/ai.py), anthropic Python SDK 2.17.0
+# input:   aggregate percentiles and rule findings of a real QNX 8.0 run (QEMU TCG); no histograms, no host name
+
+With the hog running, a fixed-priority channel makes MsgSend round trips collapse: p50 rises from 0.16 ms to 2.9 ms, p99 reaches 50 ms (38x worse than inherit/load's 1.31 ms), and samples fall to 1827 as periods are missed. With the default inheriting channel, the load barely moves IPC (p99 1.70 ms idle vs 1.31 ms loaded). This is classic priority inversion. QNX priority inheritance on MsgSend normally boosts the prio-10 server to the client's prio 40 while it serves the request. _NTO_CHF_FIXED_PRIORITY disables that, so the prio-20 hog preempts the server. Timer wake-ups sit around 2 ms median in every scenario, which points to tick quantization rather than load.
+
+Trust: the inversion pattern is real QNX behaviour, but the absolute numbers are not. Idle tails (p99.9 at 32x the median) and a loaded p99 above the 9 ms spin window point to QEMU or host interference. Do not budget from this data.
+
+Next steps:
+1. Run qnx-pulse -k 100000 to set a 100 µs ClockPeriod and recheck wake lateness.
+2. Capture tracelogger during fixed/load to confirm the hog preempting the server, and use pidin to watch the server's effective priority float to 40 in inherit mode.
+3. Repeat on target hardware, pinning the threads with runmask.

@@ -1,0 +1,41 @@
+<!doctype html><meta charset=utf-8><title>QNX 8.0 serial console (QEMU x86_64, TCG) - qnx-pulse /dev/pulse</title>
+<style>body{margin:0;background:#0d0f12}.t{margin:16px;border-radius:10px;overflow:hidden;border:1px solid #2a2f37;width:max-content}
+.h{background:#1b1f26;color:#9aa3ae;font:12px -apple-system,sans-serif;padding:8px 12px}
+pre{margin:0;padding:14px 16px;color:#d8dee6;font:13px/1.45 Menlo,monospace;background:#0d0f12}</style>
+<div class=t><div class=h>QNX 8.0 serial console (QEMU x86_64, TCG) - qnx-pulse /dev/pulse</div><pre>uname -a
+QNX qnxpulse 8.0.0 2026/10/30-09:10:05EDT x86pc x86_64
+# qnx-pulse -q -r 200 -m fixed -l &gt; /tmp/p2.log 2&gt;&amp;1 &amp;
+[1] 671746
+# sleep 15; cat /dev/pulse/stats
+qnx-pulse 0.3.0 on qnxpulse  uptime 15.8s  cycles/s 2482462500
+config: mode=fixed load=on duty=90% rate=200Hz size=64B sweep=0s cpu=0 prio client/load/server=40/20/10 overruns=414
+
+scenario      metric         n         min         p50         p99       p99.9         max
+fixed/load    ipc        1929     59.5 us     2.62 ms    41.94 ms   150.99 ms   167.65 ms
+              pulse      1929     45.3 us    122.9 us    27.26 ms   109.05 ms   127.79 ms
+              wake       1929     8310 ns     2.10 ms    62.91 ms   150.99 ms   162.77 ms
+
+verdict: collecting: run &#x27;sweep 5&#x27; to compare inherit vs fixed under load
+control: echo &#x27;mode fixed&#x27; &gt; /dev/pulse/ctl   (help: echo help &gt; /dev/pulse/ctl)
+# echo &#x27;mode inherit&#x27; &gt; /dev/pulse/ctl; sleep 15; cat /dev/pulse/stats
+qnx-pulse 0.3.0 on qnxpulse  uptime 32.8s  cycles/s 2482462500
+config: mode=inherit load=on duty=90% rate=200Hz size=64B sweep=0s cpu=0 prio client/load/server=40/20/10 overruns=699
+
+scenario      metric         n         min         p50         p99       p99.9         max
+inherit/load  ipc        2391     81.5 us    163.8 us     1.18 ms     7.86 ms    22.41 ms
+              pulse      2391     72.4 us    229.4 us     1.57 ms    50.33 ms    92.30 ms
+              wake       2391    133.3 us     1.57 ms    27.26 ms   100.66 ms   115.20 ms
+fixed/load    ipc        2077     59.5 us     2.62 ms    58.72 ms   150.99 ms   167.65 ms
+              pulse      2077     45.3 us    122.9 us    23.07 ms   100.66 ms   127.79 ms
+              wake       2077     8310 ns     2.10 ms    75.50 ms   150.99 ms   162.77 ms
+
+verdict: PRIORITY INVERSION without inheritance: p99 RTT 58.72 ms vs 1.18 ms (50x). QNX priority inheritance bounds the server&#x27;s latency.
+last ctl: &#x27;mode inherit&#x27; -&gt; ok
+control: echo &#x27;mode fixed&#x27; &gt; /dev/pulse/ctl   (help: echo help &gt; /dev/pulse/ctl)
+# echo &#x27;quit&#x27; &gt; /dev/pulse/ctl; sleep 2; cat /tmp/p2.log | tail -3
+verdict: PRIORITY INVERSION without inheritance: p99 RTT 58.72 ms vs 1.18 ms (50x). QNX priority inheritance bounds the server&#x27;s latency.
+last ctl: &#x27;quit&#x27; -&gt; ok
+control: echo &#x27;mode fixed&#x27; &gt; /dev/pulse/ctl   (help: echo help &gt; /dev/pulse/ctl)
+[1] + Done                 qnx-pulse -q -r 200 -m fixed -l &gt; /tmp/p2.log 2
+# 
+</pre></div>

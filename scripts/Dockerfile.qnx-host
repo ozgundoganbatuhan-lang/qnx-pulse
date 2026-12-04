@@ -1,0 +1,11 @@
+# Ubuntu 24.04 (a supported QNX SDP 8.0 host OS) for building qnx-pulse on a
+# machine that is not a supported host (e.g. an Intel Mac via colima/Docker).
+# The SDP itself is NOT in the image: it is bind-mounted from the host
+# (default ~/qnx800) together with the license directory (~/.qnx).
+FROM --platform=linux/amd64 ubuntu:24.04
+RUN apt-get update && apt-get install -y --no-install-recommends \
+        bash make file python3 openssh-client ca-certificates rsync unzip \
+        libgtk-3-0 libxtst6 xvfb qemu-system-x86 qemu-utils iproute2 netcat-openbsd \
+    && apt-get clean
+WORKDIR /work
+CMD ["bash"]

@@ -1,0 +1,33 @@
+cc: targets available in ~/qnx800/host/linux/x86_64/etc/qcc:
+	12.2.0,gcc_ntox86_64	(default)
+	12.2.0,gcc_ntoaarch64le
+	12.2.0,gcc_ntox86_64_cxx
+	12.2.0,gcc_ntox86_64_gpp
+	12.2.0,gcc_ntoaarch64le_cxx
+	12.2.0,gcc_ntoaarch64le_gpp
+---
+make: Entering directory '/work/target'
+QNX_HOST=~/qnx800/host/linux/x86_64
+QNX_TARGET=~/qnx800/target/qnx
+mkdir -p build/x86_64
+qcc -Vgcc_ntox86_64 -O2 -g -Wall -Wextra -Wno-unused-parameter -std=gnu11 -D_QNX_SOURCE -c src/main.c -o build/x86_64/main.o
+qcc -Vgcc_ntox86_64 -O2 -g -Wall -Wextra -Wno-unused-parameter -std=gnu11 -D_QNX_SOURCE -c src/probe.c -o build/x86_64/probe.o
+qcc -Vgcc_ntox86_64 -O2 -g -Wall -Wextra -Wno-unused-parameter -std=gnu11 -D_QNX_SOURCE -c src/resmgr.c -o build/x86_64/resmgr.o
+qcc -Vgcc_ntox86_64 -O2 -g -Wall -Wextra -Wno-unused-parameter -std=gnu11 -D_QNX_SOURCE -c src/stream.c -o build/x86_64/stream.o
+qcc -Vgcc_ntox86_64 -O2 -g -Wall -Wextra -Wno-unused-parameter -std=gnu11 -D_QNX_SOURCE -c src/stats.c -o build/x86_64/stats.o
+qcc -Vgcc_ntox86_64 -O2 -g -Wall -Wextra -Wno-unused-parameter -std=gnu11 -D_QNX_SOURCE -c src/ctl.c -o build/x86_64/ctl.o
+qcc -Vgcc_ntox86_64 -O2 -g -Wall -Wextra -Wno-unused-parameter -std=gnu11 -D_QNX_SOURCE -c src/render.c -o build/x86_64/render.o
+qcc -Vgcc_ntox86_64 -o build/x86_64/qnx-pulse build/x86_64/main.o build/x86_64/probe.o build/x86_64/resmgr.o build/x86_64/stream.o build/x86_64/stats.o build/x86_64/ctl.o build/x86_64/render.o -lsocket -lm
+build/x86_64/qnx-pulse: ELF 64-bit LSB pie executable, x86-64, version 1 (SYSV), dynamically linked, interpreter /usr/lib/ldqnx-64.so.2, BuildID[md5/uuid]=75fcfa058796309e05a454c116e7c09a, with debug_info, not stripped
+built build/x86_64/qnx-pulse for QNX 8.0 (x86_64)
+make: Leaving directory '/work/target'
+build/aarch64le/qnx-pulse: ELF 64-bit LSB pie executable, ARM aarch64, version 1 (SYSV), dynamically linked, interpreter /usr/lib/ldqnx-64.so.2, BuildID[md5/uuid]=be2844aa45fd3f57576e8cb0e91d38b7, with debug_info, not stripped
+built build/aarch64le/qnx-pulse for QNX 8.0 (aarch64le)
+make: Leaving directory '/work/target'
+make: Entering directory '/work/codelab/code'
+rm -f ping pingdev
+qcc -Vgcc_ntox86_64 -O2 -Wall -o ping ping.c
+qcc -Vgcc_ntox86_64 -O2 -Wall -o pingdev pingdev.c
+make: Leaving directory '/work/codelab/code'
+codelab/code/ping:    ELF 64-bit LSB pie executable, x86-64, version 1 (SYSV), dynamically linked, interpreter /usr/lib/ldqnx-64.so.2, BuildID[md5/uuid]=022be1f264918a4935830952f0e6ce95, with debug_info, not stripped
+codelab/code/pingdev: ELF 64-bit LSB pie executable, x86-64, version 1 (SYSV), dynamically linked, interpreter /usr/lib/ldqnx-64.so.2, BuildID[md5/uuid]=be766ad8b4fb5eb43b97c82bbe4a5a44, with debug_info, not stripped

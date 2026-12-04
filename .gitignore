@@ -1,0 +1,35 @@
+# build output
+build/
+__pycache__/
+*.pyc
+.venv/
+.playwright-mcp/
+.DS_Store
+codelab/code/ping
+codelab/code/pingdev
+
+# licensed QNX image, VM state and keys: never publish
+vm/
+*.vmdk
+*.qcow2
+ifs.bin
+serial.log
+*.kev
+
+# keys and credentials
+*.pem
+*.key
+*.pub
+id_rsa*
+id_ed25519*
+*_id_ed25519*
+ssh_config
+.env
+.env.*
+.qnx/
+license*.lic
+*.bak
+*.bak-*
+
+# draft videos (not part of the repo)
+docs/video/draft/*.mp4

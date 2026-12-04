@@ -1,0 +1,9 @@
+qnxping
+inheriting channel, hog off: p50 161713 ns  p99 767794 ns  max 2742658 ns
+# qnxping fixed
+fixed-priority channel, hog off: p50 285279 ns  p99 3992356 ns  max 35961850 ns
+# qnxping inherit hog
+inheriting channel, hog on: p50 153676 ns  p99 1019954 ns  max 70565989 ns
+# qnxping fixed hog
+fixed-priority channel, hog on: p50 9437765 ns  p99 95297588 ns  max 256785844 ns
+# 

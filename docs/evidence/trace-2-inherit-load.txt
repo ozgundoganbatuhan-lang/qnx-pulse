@@ -1,0 +1,53 @@
+# Trace 2: inheriting channel under load (pid 1171458: tid 2 = inheriting server, tid 4 = CPU hog prio 20, tid 5 = client prio 40)
+# QNX 8.0.0 x86_64 (procnto-smp-instr) in QEMU TCG, captured 2026-12-04 with tracelogger, printed on the target with traceprinter.
+# qnx-pulse -q -r 20 -l -m inherit -p 0 &  tracelogger -w -F1 -F2 -s 1 -f /dev/shmem/inh.kev   then: traceprinter -p '%t CPU:%02C %Z:%z' | grep 1171458
+# Lines are unedited traceprinter output, filtered with grep to the qnx-pulse process. Time format: seconds.milliseconds.microseconds.
+
+0.139.448us CPU:00 SYSTEM:TIMER pid:1171458 tid:4 timer_id:-1 flags:0x00000001 ACTIVE
+0.139.481us CPU:00 THREAD:THREADY pid:1171458 tid:4 priority:20 policy:1
+0.139.585us CPU:00 THREAD:THRUNNING pid:1171458 tid:4 priority:20 policy:1
+0.171.137us CPU:00 THREAD:THNANOSLEEP pid:1171458 tid:4 priority:20 policy:1
+0.181.131us CPU:00 SYSTEM:TIMER pid:1171458 tid:4 timer_id:-1 flags:0x00000001 ACTIVE
+0.181.154us CPU:00 THREAD:THREADY pid:1171458 tid:4 priority:20 policy:1
+0.181.177us CPU:00 SYSTEM:TIMER pid:1171458 tid:5 timer_id:-1 flags:0x00000003 ACTIVE ABSOLUTE
+0.181.182us CPU:00 THREAD:THREADY pid:1171458 tid:5 priority:40 policy:1
+0.181.268us CPU:00 THREAD:THRUNNING pid:1171458 tid:5 priority:40 policy:1
+0.181.425us CPU:00 COMM:SND_MESSAGE rcvid:0x00040001 pid:1171458
+0.181.480us CPU:00 THREAD:THREPLY pid:1171458 tid:5 priority:40 policy:1
+0.181.491us CPU:00 THREAD:THRUNNING pid:1171458 tid:2 priority:40 policy:1
+0.181.515us CPU:00 COMM:REC_MESSAGE rcvid:0x00040001 pid:1171458
+0.181.563us CPU:00 COMM:REPLY_MESSAGE tid:5 pid:1171458
+0.181.574us CPU:00 THREAD:THREADY pid:1171458 tid:5 priority:40 policy:1
+0.181.614us CPU:00 THREAD:THRECEIVE pid:1171458 tid:2 priority:40 policy:1
+0.181.624us CPU:00 THREAD:THRUNNING pid:1171458 tid:5 priority:40 policy:1
+0.181.699us CPU:00 THREAD:THREADY pid:1171458 tid:2 priority:40 policy:1
+0.181.709us CPU:00 COMM:SND_PULSE scoid:0x00010001 pid:1171458
+0.182.073us CPU:00 THREAD:THNANOSLEEP pid:1171458 tid:5 priority:40 policy:1
+0.182.082us CPU:00 THREAD:THRUNNING pid:1171458 tid:2 priority:40 policy:1
+0.182.107us CPU:00 COMM:REC_PULSE scoid:0x00010001 pid:1171458
+0.182.154us CPU:00 THREAD:THRECEIVE pid:1171458 tid:2 priority:40 policy:1
+0.182.161us CPU:00 THREAD:THRUNNING pid:1171458 tid:4 priority:20 policy:1
+0.203.369us CPU:00 THREAD:THNANOSLEEP pid:1171458 tid:4 priority:20 policy:1
+0.217.674us CPU:00 SYSTEM:TIMER pid:1171458 tid:4 timer_id:-1 flags:0x00000001 ACTIVE
+0.217.699us CPU:00 THREAD:THREADY pid:1171458 tid:4 priority:20 policy:1
+0.217.878us CPU:00 THREAD:THRUNNING pid:1171458 tid:4 priority:20 policy:1
+0.227.137us CPU:00 THREAD:THNANOSLEEP pid:1171458 tid:4 priority:20 policy:1
+0.227.938us CPU:00 SYSTEM:TIMER pid:1171458 tid:5 timer_id:-1 flags:0x00000003 ACTIVE ABSOLUTE
+0.227.947us CPU:00 THREAD:THREADY pid:1171458 tid:5 priority:40 policy:1
+0.228.010us CPU:00 THREAD:THRUNNING pid:1171458 tid:5 priority:40 policy:1
+0.228.069us CPU:00 COMM:SND_MESSAGE rcvid:0x00040001 pid:1171458
+0.228.103us CPU:00 THREAD:THREPLY pid:1171458 tid:5 priority:40 policy:1
+0.228.110us CPU:00 THREAD:THRUNNING pid:1171458 tid:2 priority:40 policy:1
+0.228.128us CPU:00 COMM:REC_MESSAGE rcvid:0x00040001 pid:1171458
+0.228.160us CPU:00 COMM:REPLY_MESSAGE tid:5 pid:1171458
+0.228.168us CPU:00 THREAD:THREADY pid:1171458 tid:5 priority:40 policy:1
+0.228.196us CPU:00 THREAD:THRECEIVE pid:1171458 tid:2 priority:40 policy:1
+0.228.204us CPU:00 THREAD:THRUNNING pid:1171458 tid:5 priority:40 policy:1
+0.228.260us CPU:00 THREAD:THREADY pid:1171458 tid:2 priority:40 policy:1
+0.228.268us CPU:00 COMM:SND_PULSE scoid:0x00010001 pid:1171458
+0.228.329us CPU:00 THREAD:THNANOSLEEP pid:1171458 tid:5 priority:40 policy:1
+0.228.335us CPU:00 THREAD:THRUNNING pid:1171458 tid:2 priority:40 policy:1
+0.228.354us CPU:00 COMM:REC_PULSE scoid:0x00010001 pid:1171458
+0.231.698us CPU:00 THREAD:THREADY pid:1171458 tid:2 priority:40 policy:1
+0.231.851us CPU:00 SYSTEM:TIMER pid:1171458 tid:4 timer_id:-1 flags:0x00000001 ACTIVE
+0.231.867us CPU:00 THREAD:THREADY pid:1171458 tid:4 priority:20 policy:1

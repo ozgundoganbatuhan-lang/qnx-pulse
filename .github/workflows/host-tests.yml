@@ -1,0 +1,22 @@
+name: host-tests
+on: [push, pull_request]
+jobs:
+  test:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.12" }
+      - name: Unit tests (C core with ASan/UBSan + Python)
+        run: make test
+      # Latency gate on a recording made on a real QNX 8.0 target (QEMU, TCG):
+      # docs/runs/run-20261204-tcg-1proc-1.json. No QNX is needed to run it.
+      # Ratios are used because absolute budgets are meaningless under emulation.
+      - name: Latency gate, inherit ratio (must PASS)
+        run: make gate-inherit
+      # The same recording contains the fixed-priority inversion (about 17.6x), so this
+      # check has to FAIL. The target asserts exit code 1 and the FAIL line, and the
+      # step is green only then: a gate that stopped detecting the inversion breaks the build.
+      - name: Latency gate, fixed-priority ratio (expected FAIL, asserted)
+        run: make gate-fixed-must-fail
+      # The QNX build needs a licensed SDP and is run locally: see docs/SETUP.md
