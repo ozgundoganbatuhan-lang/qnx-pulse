@@ -132,9 +132,11 @@ int main(int argc, char **argv)
         ps_view_t *v = malloc(sizeof *v);
         char *buf = malloc(160 * 1024);
         fill_view(v);
-        if (ps_render_json(v, buf, 160 * 1024) < 0) return 1;
-        fputs(buf, stdout);
-        return 0;
+        int rc = ps_render_json(v, buf, 160 * 1024) < 0;
+        if (!rc) fputs(buf, stdout);
+        free(v);
+        free(buf);
+        return rc;
     }
     test_buckets();
     test_percentiles();
