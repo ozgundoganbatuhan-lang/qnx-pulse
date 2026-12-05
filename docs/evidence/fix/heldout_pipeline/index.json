@@ -1,0 +1,29 @@
+{
+ "runs": {
+  "2cec8bed2b3d1533238f493a5e278cb1cea42206b68de4d4e5b6fb6f38c998cf": {
+   "name": "fx-heldout_pipeline-182420-0",
+   "build_ok": true,
+   "build_log": "$ qcc -Vgcc_ntox86_64 -O2 -Wall -Wextra -Wno-unused-parameter -o /work/.cache/fixer/fx-heldout_pipeline-182420-0/fx-heldout_pipeline-182420-0 /work/.cache/fixer/fx-heldout_pipeline-182420-0/src/main.c\n\nbuilt fx-heldout_pipeline-182420-0: 14600 bytes, qcc 12.2.0 gcc_ntox86_64 (QNX SDP 8.0)",
+   "trace": "trace-2cec8bed2b3d.txt",
+   "output": "RESULT program=heldout_pipeline metric=msgsend_rtt n=133 p50_ns=7303771 p99_ns=18497749 max_ns=18872477 over_1ms=132\n# exit 0 pid 12226579\n",
+   "recorded": "2026-12-05T15:24:38+00:00"
+  },
+  "def71662befe24cf32a9d0d7f7f825a31bc63919e5e59c22f30b1829f23152cd": {
+   "name": "fx-heldout_pipeline-182420-1",
+   "build_ok": true,
+   "build_log": "$ qcc -Vgcc_ntox86_64 -O2 -Wall -Wextra -Wno-unused-parameter -o /work/.cache/fixer/fx-heldout_pipeline-182420-1/fx-heldout_pipeline-182420-1 /work/.cache/fixer/fx-heldout_pipeline-182420-1/src/main.c\n\nbuilt fx-heldout_pipeline-182420-1: 14600 bytes, qcc 12.2.0 gcc_ntox86_64 (QNX SDP 8.0)",
+   "trace": "trace-def71662befe.txt",
+   "output": "RESULT program=heldout_pipeline metric=msgsend_rtt n=357 p50_ns=83106 p99_ns=8274637 max_ns=8495737 over_1ms=6\n# exit 0 pid 12328979\n",
+   "recorded": "2026-12-05T15:24:55+00:00"
+  },
+  "315cfd643ee8716eb52ad8b741497b2a762b97990e4692c497d818b77643d070": {
+   "name": "fx-heldout_pipeline-182420-2",
+   "build_ok": true,
+   "build_log": "$ qcc -Vgcc_ntox86_64 -O2 -Wall -Wextra -Wno-unused-parameter -o /work/.cache/fixer/fx-heldout_pipeline-182420-2/fx-heldout_pipeline-182420-2 /work/.cache/fixer/fx-heldout_pipeline-182420-2/src/main.c\n\nbuilt fx-heldout_pipeline-182420-2: 14600 bytes, qcc 12.2.0 gcc_ntox86_64 (QNX SDP 8.0)",
+   "trace": "trace-315cfd643ee8.txt",
+   "output": "RESULT program=heldout_pipeline metric=msgsend_rtt n=363 p50_ns=85362 p99_ns=537498 max_ns=2089350 over_1ms=1\n# exit 0 pid 12439571\n",
+   "recorded": "2026-12-05T15:25:18+00:00"
+  }
+ },
+ "uname": "QNX qnxpulse 8.0.0 2026/10/30-09:10:05EDT x86pc x86_64"
+}

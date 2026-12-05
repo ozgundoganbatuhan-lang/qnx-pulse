@@ -1,0 +1,13 @@
+{
+ "runs": {
+  "2cec8bed2b3d1533238f493a5e278cb1cea42206b68de4d4e5b6fb6f38c998cf": {
+   "name": "fx-heldout_pipeline-180446-0",
+   "build_ok": true,
+   "build_log": "$ qcc -Vgcc_ntox86_64 -O2 -Wall -Wextra -Wno-unused-parameter -o /work/.cache/fixer/fx-heldout_pipeline-180446-0/fx-heldout_pipeline-180446-0 /work/.cache/fixer/fx-heldout_pipeline-180446-0/src/main.c\n\nbuilt fx-heldout_pipeline-180446-0: 14600 bytes, qcc 12.2.0 gcc_ntox86_64 (QNX SDP 8.0)",
+   "trace": "trace-2cec8bed2b3d.txt",
+   "output": "RESULT program=heldout_pipeline metric=msgsend_rtt n=78 p50_ns=8453349 p99_ns=160174752 max_ns=160174752 over_1ms=78\n# exit 0 pid 11714579\n",
+   "recorded": "2026-12-05T15:05:29+00:00"
+  }
+ },
+ "uname": "QNX qnxpulse 8.0.0 2026/10/30-09:10:05EDT x86pc x86_64"
+}

@@ -1,0 +1,21 @@
+[0] build + trace the unpatched program on QNX 8.0.0 x86_64 in QEMU (TCG), live
+[0] before: 115 inversion episode(s) in 200 exchanges; program: {'program': 'prio_drop_server', 'metric': 'msgsend_rtt', 'n': 116, 'p50_ns': 9108192, 'p99_ns': 16397913, 'max_ns': 23545404, 'over_1ms': 115}
+[1] catalog: Do not change the server's priority while it serves a client
+[1] gate PASS: PASS attempt 1 trace: 0 priority inversion episode(s) in 427 exchanges (limit 0)
+pulseviz fix: prio_drop_server (codelab/bugs/prio_drop_server)
+  proposer: deterministic patch catalog (no LLM, no API key)
+  target:   QNX 8.0.0 x86_64 in QEMU (TCG), live: qcc build + tracelogger on the target  [QNX qnxpulse 8.0.0 2026/10/30-09:10:05EDT x86pc x86_64]
+  before:   115 inversion episode(s), worst 22.85 ms; program msgsend_rtt p50 9.11 ms, p99 16.40 ms, max 23.55 ms
+  attempt 1: Do not change the server's priority while it serves a client [catalog] -> PASS
+      PASS attempt 1 trace: 0 priority inversion episode(s) in 427 exchanges (limit 0); program msgsend_rtt p50 445 us, p99 776 us, max 840 us
+  FIXED: 115 -> 0 inversion episodes; program p99 16.40 ms -> 776 us (21.1x); program max 23.55 ms -> 840 us (28.0x)
+  final patch:
+    --- a/main.c
+    +++ b/main.c
+    @@ -48,5 +48,5 @@
+             if (rcvid <= 0)
+                 continue;
+    -        pthread_setschedprio(pthread_self(), 10);            /* "the slow part runs in the background" */
+    +        (void)0; /* pulseviz fix: removed pthread_setschedprio(), it cancelled the client's inherited priority */            /* "the slow part runs in the background" */
+             spin_us(300);                                        /* read + filter the sensor */
+             reading[0]++;

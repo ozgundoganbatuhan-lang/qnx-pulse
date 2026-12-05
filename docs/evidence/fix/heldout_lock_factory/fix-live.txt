@@ -1,0 +1,21 @@
+[0] build + trace the unpatched program on QNX 8.0.0 x86_64 in QEMU (TCG), live
+[0] before: 28 inversion episode(s) in 85 exchanges and 96 mutex waits; program: {'program': 'heldout_lock_factory', 'metric': 'lock_wait', 'n': 406, 'p50_ns': 757, 'p99_ns': 4152417, 'max_ns': 11515041, 'over_1ms': 6}
+[1] catalog: Give the mutex priority inheritance (PTHREAD_PRIO_INHERIT)
+[1] gate PASS: PASS attempt 1 trace: 0 priority inversion episode(s) in 85 exchanges and 55 mutex waits (limit 0)
+pulseviz fix: heldout_lock_factory (codelab/bugs/heldout_lock_factory)
+  proposer: deterministic patch catalog (no LLM, no API key)
+  target:   QNX 8.0.0 x86_64 in QEMU (TCG), live: qcc build + tracelogger on the target  [QNX qnxpulse 8.0.0 2026/10/30-09:10:05EDT x86pc x86_64]
+  before:   28 inversion episode(s), worst 6.17 ms; program lock_wait p50 1 us, p99 4.15 ms, max 11.52 ms
+  attempt 1: Give the mutex priority inheritance (PTHREAD_PRIO_INHERIT) [catalog] -> PASS
+      PASS attempt 1 trace: 0 priority inversion episode(s) in 85 exchanges and 55 mutex waits (limit 0); program lock_wait p50 1 us, p99 636 us, max 2.39 ms
+  FIXED: 28 -> 0 inversion episodes; program p99 4.15 ms -> 636 us (6.5x); program max 11.52 ms -> 2.39 ms (4.8x)
+  final patch:
+    --- a/main.c
+    +++ b/main.c
+    @@ -110,5 +110,5 @@
+         pthread_t th;
+     
+    -    if (make_lock(&stats_lock, PTHREAD_PRIO_NONE) != EOK) { fprintf(stderr, "make_lock failed\n"); return 1; }
+    +    if (make_lock(&stats_lock, PTHREAD_PRIO_INHERIT) != EOK) { fprintf(stderr, "make_lock failed\n"); return 1; }
+         pthread_create(&th, NULL, compactor, NULL);
+         pthread_create(&th, NULL, slow_worker, NULL);

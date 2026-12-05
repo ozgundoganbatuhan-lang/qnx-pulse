@@ -1,0 +1,21 @@
+[0] build + trace the unpatched program on QNX 8.0.0 x86_64 in QEMU (TCG), live
+[0] before: 123 inversion episode(s) in 207 exchanges; program: {'program': 'fixed_prio_channel', 'metric': 'msgsend_rtt', 'n': 123, 'p50_ns': 9334323, 'p99_ns': 11023879, 'max_ns': 23710426, 'over_1ms': 123}
+[1] catalog: Remove _NTO_CHF_FIXED_PRIORITY from the server's channel
+[1] gate PASS: PASS attempt 1 trace: 0 priority inversion episode(s) in 370 exchanges (limit 0)
+pulseviz fix: fixed_prio_channel (codelab/bugs/fixed_prio_channel)
+  proposer: deterministic patch catalog (no LLM, no API key)
+  target:   QNX 8.0.0 x86_64 in QEMU (TCG), live: qcc build + tracelogger on the target  [QNX qnxpulse 8.0.0 2026/10/30-09:10:05EDT x86pc x86_64]
+  before:   123 inversion episode(s), worst 16.47 ms; program msgsend_rtt p50 9.33 ms, p99 11.02 ms, max 23.71 ms
+  attempt 1: Remove _NTO_CHF_FIXED_PRIORITY from the server's channel [catalog] -> PASS
+      PASS attempt 1 trace: 0 priority inversion episode(s) in 370 exchanges (limit 0); program msgsend_rtt p50 224 us, p99 824 us, max 1.05 ms
+  FIXED: 123 -> 0 inversion episodes; program p99 11.02 ms -> 824 us (13.4x); program max 23.71 ms -> 1.05 ms (22.6x)
+  final patch:
+    --- a/main.c
+    +++ b/main.c
+    @@ -76,5 +76,5 @@
+         pthread_t t;
+     
+    -    chid = ChannelCreate(_NTO_CHF_FIXED_PRIORITY);
+    +    chid = ChannelCreate(0);
+         int coid = ConnectAttach(0, 0, chid, _NTO_SIDE_CHANNEL, 0);
+         pthread_create(&t, NULL, sensor_server, NULL);

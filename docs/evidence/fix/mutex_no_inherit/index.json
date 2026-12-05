@@ -1,0 +1,21 @@
+{
+ "runs": {
+  "2cbe5cc39fb128340cbaa7f201628348eb4e8f3a71cb55ca12ac1aa5f6d9e3aa": {
+   "name": "fx-mutex_no_inherit-064734-0",
+   "build_ok": true,
+   "build_log": "$ qcc -Vgcc_ntox86_64 -O2 -Wall -Wextra -Wno-unused-parameter -o /work/.cache/fixer/fx-mutex_no_inherit-064734-0/fx-mutex_no_inherit-064734-0 /work/.cache/fixer/fx-mutex_no_inherit-064734-0/src/main.c\n\nbuilt fx-mutex_no_inherit-064734-0: 14112 bytes, qcc 12.2.0 gcc_ntox86_64 (QNX SDP 8.0)",
+   "trace": "trace-2cbe5cc39fb1.txt",
+   "output": "RESULT program=mutex_no_inherit metric=lock_wait n=266 p50_ns=1562 p99_ns=9927162 max_ns=17290264 over_1ms=4\n# exit 0 pid 2502675\n",
+   "recorded": "2026-12-05T03:47:58+00:00"
+  },
+  "c7d8ba23b4e55ef6d1ed16e85983b61b118f89061bf6d94b423a6ec0347498a7": {
+   "name": "fx-mutex_no_inherit-064734-1",
+   "build_ok": true,
+   "build_log": "$ qcc -Vgcc_ntox86_64 -O2 -Wall -Wextra -Wno-unused-parameter -o /work/.cache/fixer/fx-mutex_no_inherit-064734-1/fx-mutex_no_inherit-064734-1 /work/.cache/fixer/fx-mutex_no_inherit-064734-1/src/main.c\n\nbuilt fx-mutex_no_inherit-064734-1: 14112 bytes, qcc 12.2.0 gcc_ntox86_64 (QNX SDP 8.0)",
+   "trace": "trace-c7d8ba23b4e5.txt",
+   "output": "RESULT program=mutex_no_inherit metric=lock_wait n=307 p50_ns=2418 p99_ns=305419 max_ns=1333927 over_1ms=1\n# exit 0 pid 2695184\n",
+   "recorded": "2026-12-05T03:48:18+00:00"
+  }
+ },
+ "uname": "QNX qnxpulse 8.0.0 2026/10/30-09:10:05EDT x86pc x86_64"
+}

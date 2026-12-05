@@ -4,6 +4,7 @@ GET  /                 dashboard
 GET  /api/snapshot     latest snapshot + findings + source status + self-healing state ("heal")
 POST /api/ctl          {"cmd": "mode fixed"} -> {"ok": true, "msg": "ok"}
 GET  /api/inversions   analysis of the trace given with --trace (or {"trace": null})
+GET  /api/fix          report of `pulseviz fix` given with --fix (or {"fix": null})
 POST /api/inversions   body = traceprinter text dump -> the same analysis for that text
 POST /api/explain      -> {"ai": bool, "text": "..."}  (Claude, or the rule-based
                        findings when no SDK/credential is available)
@@ -26,7 +27,7 @@ STATIC = Path(__file__).with_name("static")
 MAX_TRACE_BYTES = 32 * 1024 * 1024
 
 
-def make_handler(src: Source, explain=ai.explain, trace: dict | None = None, healer=None):
+def make_handler(src: Source, explain=ai.explain, trace: dict | None = None, healer=None, fix: dict | None = None):
     class Handler(BaseHTTPRequestHandler):
         server_version = "pulseviz"
 
@@ -57,6 +58,8 @@ def make_handler(src: Source, explain=ai.explain, trace: dict | None = None, hea
                 return self._send(200, json.dumps(body).encode(), "application/json")
             if self.path == "/api/inversions":
                 return self._send(200, json.dumps(trace or {"trace": None}).encode(), "application/json")
+            if self.path == "/api/fix":
+                return self._send(200, json.dumps(fix or {"fix": None}).encode(), "application/json")
             self._send(404, b"not found", "text/plain")
 
         def _inversions(self):
@@ -112,11 +115,11 @@ def watch(src: Source, healer, stop: threading.Event) -> None:
 
 
 def run_web(src: Source, host: str = "127.0.0.1", port: int = 8731, trace: dict | None = None,
-            healer=None) -> None:
+            healer=None, fix: dict | None = None) -> None:
     stop = threading.Event()
     if healer is not None:
         threading.Thread(target=watch, args=(src, healer, stop), daemon=True).start()
-    httpd = ThreadingHTTPServer((host, port), make_handler(src, trace=trace, healer=healer))
+    httpd = ThreadingHTTPServer((host, port), make_handler(src, trace=trace, healer=healer, fix=fix))
     print(f"pulseviz dashboard: http://{host}:{port}/   ({src.status})  Ctrl-C to stop")
     try:
         httpd.serve_forever()

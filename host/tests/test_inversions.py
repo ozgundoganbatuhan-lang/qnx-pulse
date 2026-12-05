@@ -152,6 +152,81 @@ class Synthetic(unittest.TestCase):
         self.assertIn("proves nothing", lines[0])
 
 
+class SystemWideHelpers(unittest.TestCase):
+    def test_out_of_order_cpu_events_never_count_past_the_reply(self):
+        # CPU 1's buffer is printed after CPU 0's: its THNANOSLEEP is stamped after the reply. The episode
+        # must still end at the reply (regression: inverted time once exceeded the send-to-reply time).
+        t = FIXED.replace("0.001.040us CPU:00 THREAD:THRUNNING pid:300", "0.001.040us CPU:01 THREAD:THRUNNING pid:300") \
+                 .replace("0.003.040us CPU:00 THREAD:THNANOSLEEP pid:300", "0.003.500us CPU:01 THREAD:THNANOSLEEP pid:300")
+        e = inv.analyze(t)["episodes"][0]
+        self.assertLessEqual(e["inversion_us"], e["blocked_us"])
+        self.assertLessEqual(e["inversion_end_us"], e["end_us"])
+
+    def test_pidin_names_and_summary(self):
+        import tempfile
+        with tempfile.NamedTemporaryFile("w", suffix=".txt", delete=False) as f:
+            f.write("     pid name     prio\n     100 /tmp/ctl 40r\n     200 proc/boot/srv 10r\n"
+                    "     300 system/bin/io-sock 21r\n")
+        names = inv.load_pidin_names(f.name)
+        self.assertEqual(names, {100: "ctl", 200: "srv", 300: "io-sock"})
+        r = inv.apply_names(inv.analyze(FIXED + FIXED.replace("0.00", "0.01")), names)
+        g = inv.summarize(r)
+        self.assertEqual(len(g), 1)                          # two episodes, one client/server pattern
+        self.assertEqual((g[0]["episodes"], g[0]["inversion_us"]), (2, 4000))
+        self.assertEqual([(q["name"], q["episodes"]) for q in g[0]["preemptors"]], [("io-sock", 2)])
+        txt = inv.report_summary(r)
+        self.assertIn("1 pattern(s) in 2 process(es)", txt)
+        self.assertIn("ctl pid 100 tid 1 prio 40  blocked on  srv pid 200 tid 1 prio 10", txt)
+        self.assertIn("above priority 20.", txt)
+        self.assertIn("no priority inversion found", inv.report_summary(inv.analyze(INHERIT)))
+
+
+class SystemWideTraces(unittest.TestCase):
+    """Unfiltered, system-wide QNX 8.0 traces (docs/evidence/systemwide/, scripts/systrace.py)."""
+    D = EVID / "systemwide"
+
+    def test_stock_system_has_no_inversion(self):
+        r = inv.analyze_file(str(self.D / "system-stock.txt.gz"))
+        self.assertGreater(r["exchanges"], 5000)             # stock QNX services talking to each other
+        self.assertGreater(r["mutex_waits"], 50)
+        self.assertEqual((r["inversions"], r["unprotected_exchanges"], r["unprotected_mutex_waits"]), (0, 0, 0))
+
+    def test_mixed_system_finds_only_the_fixed_priority_channel(self):
+        r = inv.analyze_file(str(self.D / "system-mixed.txt.gz"))
+        names = inv.load_pidin_names(str(self.D / "system-mixed.pidin.txt"))
+        inv.apply_names(r, names)
+        self.assertGreater(r["exchanges"], 5000)
+        self.assertGreater(r["inversions"], 100)
+        g = inv.summarize(r)
+        self.assertEqual(len(g), 1)                          # every episode is the qnx-pulse client/server pair
+        self.assertEqual((g[0]["client"]["name"], g[0]["client"]["priority"], g[0]["server"]["priority"]),
+                         ("qnx-pulse", 40, 10))
+        pre = {q["name"] for q in g[0]["preemptors"]}
+        self.assertIn("qnx-pulse", pre)                      # its own prio-20 hog ...
+        self.assertIn("io-sock", pre)                        # ... and stock prio-21 system threads
+        for e in r["episodes"]:
+            self.assertLessEqual(e["inversion_us"], e["blocked_us"] + 1e-6)
+
+    def test_impact_figures_in_submission_are_reproducible(self):
+        """The figures quoted in SUBMISSION.md "Impact" and docs/IMPACT.md come from these two traces."""
+        s = inv.analyze_file(str(self.D / "system-stock.txt.gz"))
+        self.assertEqual((s["exchanges"], s["mutex_waits"], s["inversions"]), (8057, 80, 0))
+        m = inv.analyze_file(str(self.D / "system-mixed.txt.gz"))
+        self.assertEqual((m["exchanges"], m["mutex_waits"], m["inversions"]), (9372, 98, 446))
+        self.assertAlmostEqual(m["total_inversion_us"] / 1000, 2871.87, delta=0.01)
+        self.assertAlmostEqual(m["worst_inversion_us"] / 1000, 18.37, delta=0.01)
+        # worst single episode is longer than one 10 ms period of a 100 Hz ros2_control loop (emulated time)
+        self.assertGreater(m["worst_inversion_us"], 10_000)
+
+    def test_cli_summary(self):
+        p = subprocess.run([sys.executable, "-m", "pulseviz", "inversions", str(self.D / "system-mixed.txt.gz"),
+                            "--summary", "--pidin", str(self.D / "system-mixed.pidin.txt")],
+                           cwd=HOST, capture_output=True, text=True)
+        self.assertEqual(p.returncode, 0, p.stderr)
+        self.assertIn("1 pattern(s) in 1 process(es)", p.stdout)
+        self.assertIn("io-sock pid", p.stdout)
+
+
 class CommittedTraces(unittest.TestCase):
     """Kernel traces captured on QNX 8.0 (docs/evidence/trace-*.txt)."""
 

@@ -1,0 +1,21 @@
+[0] build + trace the unpatched program on QNX 8.0.0 x86_64 in QEMU (TCG), live
+[0] before: 4 inversion episode(s) in 41 exchanges and 7 mutex waits; program: {'program': 'mutex_no_inherit', 'metric': 'lock_wait', 'n': 266, 'p50_ns': 1562, 'p99_ns': 9927162, 'max_ns': 17290264, 'over_1ms': 4}
+[1] catalog: Give the mutex priority inheritance (PTHREAD_PRIO_INHERIT)
+[1] gate PASS: PASS attempt 1 trace: 0 priority inversion episode(s) in 78 exchanges and 4 mutex waits (limit 0)
+pulseviz fix: mutex_no_inherit (codelab/bugs/mutex_no_inherit)
+  proposer: deterministic patch catalog (no LLM, no API key)
+  target:   QNX 8.0.0 x86_64 in QEMU (TCG), live: qcc build + tracelogger on the target  [QNX qnxpulse 8.0.0 2026/10/30-09:10:05EDT x86pc x86_64]
+  before:   4 inversion episode(s), worst 16.16 ms; program lock_wait p50 2 us, p99 9.93 ms, max 17.29 ms
+  attempt 1: Give the mutex priority inheritance (PTHREAD_PRIO_INHERIT) [catalog] -> PASS
+      PASS attempt 1 trace: 0 priority inversion episode(s) in 78 exchanges and 4 mutex waits (limit 0); program lock_wait p50 2 us, p99 305 us, max 1.33 ms
+  FIXED: 4 -> 0 inversion episodes; program p99 9.93 ms -> 305 us (32.5x); program max 17.29 ms -> 1.33 ms (13.0x)
+  final patch:
+    --- a/main.c
+    +++ b/main.c
+    @@ -77,5 +77,5 @@
+     
+         pthread_mutexattr_init(&attr);
+    -    pthread_mutexattr_setprotocol(&attr, PTHREAD_PRIO_NONE);
+    +    pthread_mutexattr_setprotocol(&attr, PTHREAD_PRIO_INHERIT);
+         pthread_mutex_init(&state_lock, &attr);
+         pthread_create(&t, NULL, logger, NULL);

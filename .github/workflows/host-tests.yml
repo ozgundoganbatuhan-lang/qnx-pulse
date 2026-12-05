@@ -26,4 +26,15 @@ jobs:
       # The trace of the _NTO_CHF_FIXED_PRIORITY channel holds 2 episodes: the gate has to FAIL (asserted).
       - name: Trace gate, fixed-priority channel (expected FAIL, asserted)
         run: make gate-trace-must-fail
+      # pulseviz fix on the three training bugs, replaying the live QNX 8.0 runs in docs/evidence/fix
+      # (same source sha256 -> recorded build log + kernel trace; no QNX, no API key).
+      - name: Fix loop replay (trace -> patch -> 0 inversions)
+        run: make fix-replay
+      # The held-out bugs: each replay must reach the live verdict, including the recorded failure.
+      - name: Fix loop replay, held-out bugs (verdicts as live)
+        run: make fix-replay-heldout
+      # Unfiltered, system-wide kernel trace of a stock QNX 8.0 system (8,057 MsgSend exchanges between
+      # QNX's own services, captured with scripts/systrace.py): no false positive allowed.
+      - name: Trace gate, stock system-wide trace (must PASS)
+        run: make gate-systemwide
       # The QNX build needs a licensed SDP and is run locally: see docs/SETUP.md

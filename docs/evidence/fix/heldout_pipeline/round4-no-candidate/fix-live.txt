@@ -1,0 +1,11 @@
+[0] build + trace the unpatched program on QNX 8.0.0 x86_64 in QEMU (TCG), live
+[0] before: 44 inversion episode(s) in 123 exchanges; program: {'program': 'heldout_pipeline', 'metric': 'msgsend_rtt', 'n': 78, 'p50_ns': 8453349, 'p99_ns': 160174752, 'max_ns': 160174752, 'over_1ms': 78}
+[1] no further candidate for this evidence
+pulseviz fix: heldout_pipeline (codelab/bugs/heldout_pipeline)
+  proposer: deterministic patch catalog (no LLM, no API key)
+  target:   QNX 8.0.0 x86_64 in QEMU (TCG), live: qcc build + tracelogger on the target  [QNX qnxpulse 8.0.0 2026/10/30-09:10:05EDT x86pc x86_64]
+  before:   44 inversion episode(s), worst 132.06 ms; program msgsend_rtt p50 8.45 ms, p99 160.17 ms, max 160.17 ms
+  attempt 1:  [] -> NO-CANDIDATE
+      no catalog fix matches this evidence and source
+      note: main.c:66 uses PTHREAD_PRIO_NONE; the trace this attempt was planned from shows no mutex episode, so it is not patched (yet)
+  NOT-FIXED

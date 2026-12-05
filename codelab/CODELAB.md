@@ -233,6 +233,36 @@ and a before/after card. No target? `make heal-sim` runs the same flow on simula
 
 The live switch works because qnx-pulse owns both channels. In your own code the fix is the one from Step 4: drop the flag.
 
+**Check your whole system (2 min, optional).** Leave out the pid filter and trace everything for a few seconds. On a 2-CPU
+target, `traceprinter` prints one CPU buffer after the other; the detector handles that.
+
+```sh
+# target (as root): 5 s, every process; pidin in the middle gives program names
+tracelogger -w -F1 -F2 -s 5 -f /dev/shmem/sys.kev & sleep 2; pidin -f anp > /tmp/sys.pidin; wait
+traceprinter -p "%t CPU:%02C %Z:%z" -f /dev/shmem/sys.kev > /tmp/sys.txt
+# host: one block per inversion pattern instead of one per episode
+cd host && python3 -m pulseviz inversions sys.txt --summary --pidin sys.pidin
+```
+
+No target? The repository has two such traces from QNX 8.0 (`make systemwide`): a stock system (8,057 message exchanges between
+QNX's own services, 0 inversions) and the same system with one fixed-priority channel (446 episodes, all one client/server
+pair, preempted by the program's hog and by stock prio-21 threads such as `io-sock`).
+
+## Step 8: Let the fix loop repair a bug for you (2 min, optional, no QNX needed)
+
+Steps 3 and 4 fixed the inversion by hand. `pulseviz fix` does the same from the kernel trace: it proposes a patch, builds it
+with `qcc`, reruns it under `tracelogger`, and keeps it only if the new trace shows zero inversions.
+
+```sh
+make fix-replay        # the four training bugs in codelab/bugs/, replaying recorded live QNX 8.0 runs
+make fix-replay-heldout # the three held-out bugs (2 fixed, 1 honest failure), replayed
+make demo-web          # one page at http://127.0.0.1:8731: recorded run, kernel trace and the Fix card
+make fix-live BUG=two_hop   # the same loop live on your QNX 8.0 target (about 95 s)
+```
+
+In `two_hop` the first patch removes all message-passing inversions and exposes a mutex without inheritance; the Fix card marks
+that step **IMPROVED · gate FAIL**, and the second patch, planned from the new trace, reaches 0.
+
 ## Troubleshooting
 
 | Symptom | Cause and fix |

@@ -12,6 +12,9 @@
   python3 -m pulseviz web      --source sim --trace trace.txt   # adds the trace to the dashboard
   python3 -m pulseviz heal     --source tcp:127.0.0.1:7311 --inject --once   # detect, mitigate, prove
   python3 -m pulseviz web      --source tcp:127.0.0.1:7311 --heal            # same, inside the dashboard
+  python3 -m pulseviz fix --src ../codelab/bugs/two_hop --target qemu   # trace -> C patch -> qcc -> new trace -> gate
+  python3 -m pulseviz fix --src ../codelab/bugs/two_hop --target replay # same loop on the recorded QNX run
+  python3 -m pulseviz web      --fix fix-report.json      # the Fix card: before/after timelines, diff, attempts
   python3 -m pulseviz sim-server --port 7311            # fake target speaking the TCP protocol
 """
 from __future__ import annotations
@@ -63,6 +66,7 @@ def main(argv=None) -> int:
                    help="arm the self-healing supervisor (without it the dashboard only reports the pattern)")
     p.add_argument("--src", action="append", metavar="DIR",
                    help="C sources to scan for the code-level recommendation (default: target/src of this checkout)")
+    p.add_argument("--fix", metavar="REPORT.json", help="report of `pulseviz fix` to show in the Fix card")
     p = sub.add_parser("tui", help="terminal UI"); add_src(p)
     p = sub.add_parser("heal", help="self-healing supervisor: detect the inversion, mitigate, measure before/after")
     add_src(p)
@@ -108,6 +112,25 @@ def main(argv=None) -> int:
     p.add_argument("--min-us", type=float, default=0.0, help="ignore episodes shorter than this many microseconds")
     p.add_argument("--cycles-per-sec", type=int,
                    help="clock rate, for dumps in the default traceprinter layout without a header")
+    p.add_argument("--summary", action="store_true",
+                   help="one block per inversion pattern (client/server pair) instead of one per episode; "
+                        "use it for system-wide traces")
+    p.add_argument("--pidin", metavar="PIDIN.txt",
+                   help="`pidin -f anp` listing from the same target: labels pids with program names")
+    p = sub.add_parser("fix", help="kernel trace -> C patch -> build -> run -> new trace -> gate (max 3 attempts)")
+    p.add_argument("trace", nargs="?", help="traceprinter dump of the unpatched program "
+                                            "(omit: capture it on the target first)")
+    p.add_argument("--src", required=True, metavar="DIR", help="C sources of the program to patch (never modified)")
+    p.add_argument("--target", default="auto",
+                   help="auto | qemu (this repo's QNX 8.0 QEMU target) | replay[:DIR] (recorded live run) | none")
+    p.add_argument("--proposer", default="catalog", choices=("catalog", "claude"),
+                   help="catalog = deterministic patch catalog, no key (default); claude = optional, needs ANTHROPIC_API_KEY")
+    p.add_argument("--max-attempts", type=int, default=3, choices=(1, 2, 3))
+    p.add_argument("--seconds", type=float, default=1.5, help="run time of the program on the target")
+    p.add_argument("--record", metavar="DIR", help="with a live target: store every build + trace for --target replay")
+    p.add_argument("--report", metavar="FILE.json", help="write the full report (diffs, traces, timelines)")
+    p.add_argument("--dry-run", action="store_true", help="diagnose and propose only: no build, no run (needs TRACE)")
+    p.add_argument("--json", action="store_true", help="print the report as JSON")
     p = sub.add_parser("sim-server", help="simulated target on the real TCP protocol")
     p.add_argument("--port", type=int, default=7311); p.add_argument("--seed", type=int)
 
@@ -117,6 +140,9 @@ def main(argv=None) -> int:
         from .sim import run_sim_server
         run_sim_server(a.port, a.seed)
         return 0
+
+    if a.cmd == "fix":
+        return _fix(a, ap)
 
     if a.cmd == "inversions" or (a.cmd == "gate" and (a.trace or a.max_inversions is not None)):
         from . import inversions as inv
@@ -136,7 +162,17 @@ def main(argv=None) -> int:
             ok, lines = inv.gate(res, a.max_inversions, a.min_exchanges)
             print("\n".join(lines))
             return 0 if ok else 1
-        print(json.dumps(res) if a.json else inv.report(res))
+        if getattr(a, "pidin", None):
+            try:
+                inv.apply_names(res, inv.load_pidin_names(a.pidin))
+            except OSError as e:
+                print(f"pulseviz: {a.pidin}: {e}", file=sys.stderr)
+                return 2
+        if getattr(a, "summary", False):
+            res["patterns"] = inv.summarize(res)
+            print(json.dumps(res) if a.json else inv.report_summary(res))
+        else:
+            print(json.dumps(res) if a.json else inv.report(res))
         return 0
 
     trace = None
@@ -147,13 +183,21 @@ def main(argv=None) -> int:
         except (OSError, inv.TraceError) as e:
             sys.exit(f"pulseviz: {a.trace}: {e}")
 
+    fix = None
+    if a.cmd == "web" and a.fix:
+        try:
+            with open(a.fix, encoding="utf-8") as f:
+                fix = json.load(f)
+        except (OSError, ValueError) as e:
+            sys.exit(f"pulseviz: {a.fix}: {e}")
+
     src = open_source(a.source, record=a.record, seed=a.seed)
     try:
         if a.cmd == "web":
             from .heal import Healer
             from .web import run_web
             healer = Healer(src.send, dry_run=not a.heal or src.readonly, src_dirs=a.src)
-            run_web(src, a.host, a.port, trace=trace, healer=healer)
+            run_web(src, a.host, a.port, trace=trace, healer=healer, fix=fix)
             return 0
         if a.cmd == "heal":
             from .heal import Healer, run
@@ -208,6 +252,48 @@ def main(argv=None) -> int:
     finally:
         src.close()
     return 0
+
+
+def _fix(a, ap) -> int:
+    from . import fixer
+    from . import inversions as inv
+    trace_text = None
+    if a.trace:
+        try:
+            with open(a.trace, encoding="utf-8", errors="replace") as f:
+                trace_text = f.read()
+        except OSError as e:
+            print(f"pulseviz: {a.trace}: {e}", file=sys.stderr)
+            return 2
+    if a.dry_run:
+        if trace_text is None:
+            ap.error("fix --dry-run needs a TRACE")
+        runner, why = None, "dry run"
+    else:
+        runner, why = fixer.make_runner(a.target, a.src, a.seconds, a.record)
+        if runner is None and a.target != "none":
+            print(f"pulseviz fix: no target ({why})", file=sys.stderr)
+            if trace_text is None:
+                return 2
+            print("pulseviz fix: continuing without a target: the patch is proposed but NOT verified", file=sys.stderr)
+        elif why not in ("ok", "no target"):
+            print(f"pulseviz fix: {why}", file=sys.stderr)
+    try:
+        proposer = fixer.ClaudeProposer() if a.proposer == "claude" else fixer.CatalogProposer()
+    except Exception as e:                      # no key / no SDK: say so, never fall back silently
+        print(f"pulseviz fix: {e}", file=sys.stderr)
+        return 2
+    try:
+        rep = fixer.run_fix(a.src, runner, proposer, trace_text, a.max_attempts,
+                            log=(lambda m: print(m, file=sys.stderr)) if a.json else print)
+    except (OSError, ValueError, inv.TraceError) as e:
+        print(f"pulseviz fix: {e}", file=sys.stderr)
+        return 2
+    if a.report:
+        with open(a.report, "w", encoding="utf-8") as f:
+            json.dump(rep, f, indent=1)
+    print(json.dumps(rep) if a.json else fixer.format_report(rep))
+    return 0 if rep.get("status") in ("fixed", "clean") else 1
 
 
 if __name__ == "__main__":

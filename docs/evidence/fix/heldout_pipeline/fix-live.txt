@@ -1,0 +1,34 @@
+[0] build + trace the unpatched program on QNX 8.0.0 x86_64 in QEMU (TCG), live
+[0] before: 132 inversion episode(s) in 213 exchanges; program: {'program': 'heldout_pipeline', 'metric': 'msgsend_rtt', 'n': 133, 'p50_ns': 7303771, 'p99_ns': 18497749, 'max_ns': 18872477, 'over_1ms': 132}
+[1] catalog: Remove _NTO_CHF_FIXED_PRIORITY from the server's channel
+[1] message episodes 132 -> 0; 6 episode(s) of another kind now visible: planning again from the new trace: patch kept
+[2] catalog: Give the mutex priority inheritance (PTHREAD_PRIO_INHERIT)
+[2] gate PASS: PASS attempt 2 trace: 0 priority inversion episode(s) in 448 exchanges and 35 mutex waits (limit 0)
+pulseviz fix: heldout_pipeline (codelab/bugs/heldout_pipeline)
+  proposer: deterministic patch catalog (no LLM, no API key)
+  target:   QNX 8.0.0 x86_64 in QEMU (TCG), live: qcc build + tracelogger on the target  [QNX qnxpulse 8.0.0 2026/10/30-09:10:05EDT x86pc x86_64]
+  before:   132 inversion episode(s), worst 14.80 ms; program msgsend_rtt p50 7.30 ms, p99 18.50 ms, max 18.87 ms
+  attempt 1: Remove _NTO_CHF_FIXED_PRIORITY from the server's channel [catalog] -> IMPROVED (gate FAIL, patch kept)
+      FAIL attempt 1 trace: 6 priority inversion episode(s) in 442 exchanges and 27 mutex waits (limit 0), worst 8.10 ms; program msgsend_rtt p50 83 us, p99 8.27 ms, max 8.50 ms
+      message episodes 132 -> 0; 6 episode(s) of another kind now visible: planning again from the new trace
+      note: main.c:66 uses PTHREAD_PRIO_NONE; the trace this attempt was planned from shows no mutex episode, so it is not patched (yet)
+  attempt 2: Give the mutex priority inheritance (PTHREAD_PRIO_INHERIT) [catalog] -> PASS
+      PASS attempt 2 trace: 0 priority inversion episode(s) in 448 exchanges and 35 mutex waits (limit 0); program msgsend_rtt p50 85 us, p99 537 us, max 2.09 ms
+  FIXED: 132 -> 0 inversion episodes; program p99 18.50 ms -> 537 us (34.4x); program max 18.87 ms -> 2.09 ms (9.0x)
+  final patch:
+    --- a/main.c
+    +++ b/main.c
+    @@ -64,5 +64,5 @@
+         int rc = pthread_mutexattr_init(&ring_attr);
+         if (rc == EOK)
+    -        rc = pthread_mutexattr_setprotocol( &ring_attr , PTHREAD_PRIO_NONE );
+    +        rc = pthread_mutexattr_setprotocol( &ring_attr , PTHREAD_PRIO_INHERIT );
+         if (rc == EOK)
+             rc = pthread_mutex_init(m, &ring_attr);
+    @@ -128,5 +128,5 @@
+     
+         if (init_ring_lock(&ring_mtx) != EOK) { fprintf(stderr, "lock init failed\n"); return 1; }
+    -    fusion_chid = ChannelCreate(_NTO_CHF_DISCONNECT | _NTO_CHF_FIXED_PRIORITY);
+    +    fusion_chid = ChannelCreate(_NTO_CHF_DISCONNECT);
+         if (fusion_chid == -1) { perror("ChannelCreate"); return 1; }
+         int link = ConnectAttach(0, 0, fusion_chid, _NTO_SIDE_CHANNEL, 0);

@@ -1,0 +1,21 @@
+{
+ "runs": {
+  "5e0673f9a6982d605c3a0f799c756d4e7201185a1bc1839602bff9af600f4b96": {
+   "name": "fx-prio_drop_server-182804-0",
+   "build_ok": true,
+   "build_log": "$ qcc -Vgcc_ntox86_64 -O2 -Wall -Wextra -Wno-unused-parameter -o /work/.cache/fixer/fx-prio_drop_server-182804-0/fx-prio_drop_server-182804-0 /work/.cache/fixer/fx-prio_drop_server-182804-0/src/main.c\n\nbuilt fx-prio_drop_server-182804-0: 14136 bytes, qcc 12.2.0 gcc_ntox86_64 (QNX SDP 8.0)",
+   "trace": "trace-5e0673f9a698.txt",
+   "output": "RESULT program=prio_drop_server metric=msgsend_rtt n=116 p50_ns=9108192 p99_ns=16397913 max_ns=23545404 over_1ms=115\n# exit 0 pid 13107219\n",
+   "recorded": "2026-12-05T15:28:23+00:00"
+  },
+  "21341aeef1d82cce144dea7dbf541f6d1760eb6f26aac20ecdaecedfb8084355": {
+   "name": "fx-prio_drop_server-182804-1",
+   "build_ok": true,
+   "build_log": "$ qcc -Vgcc_ntox86_64 -O2 -Wall -Wextra -Wno-unused-parameter -o /work/.cache/fixer/fx-prio_drop_server-182804-1/fx-prio_drop_server-182804-1 /work/.cache/fixer/fx-prio_drop_server-182804-1/src/main.c\n\nbuilt fx-prio_drop_server-182804-1: 14088 bytes, qcc 12.2.0 gcc_ntox86_64 (QNX SDP 8.0)",
+   "trace": "trace-21341aeef1d8.txt",
+   "output": "RESULT program=prio_drop_server metric=msgsend_rtt n=350 p50_ns=445353 p99_ns=775898 max_ns=839847 over_1ms=0\n# exit 0 pid 13217811\n",
+   "recorded": "2026-12-05T15:28:48+00:00"
+  }
+ },
+ "uname": "QNX qnxpulse 8.0.0 2026/10/30-09:10:05EDT x86pc x86_64"
+}

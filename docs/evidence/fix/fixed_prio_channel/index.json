@@ -1,0 +1,21 @@
+{
+ "runs": {
+  "a970bc1ad1deb1ce9bedfde3114b61d7f47f30335b99d6d48e6d0a39e13da802": {
+   "name": "fx-fixed_prio_channel-064642-0",
+   "build_ok": true,
+   "build_log": "$ qcc -Vgcc_ntox86_64 -O2 -Wall -Wextra -Wno-unused-parameter -o /work/.cache/fixer/fx-fixed_prio_channel-064642-0/fx-fixed_prio_channel-064642-0 /work/.cache/fixer/fx-fixed_prio_channel-064642-0/src/main.c\n\nbuilt fx-fixed_prio_channel-064642-0: 14088 bytes, qcc 12.2.0 gcc_ntox86_64 (QNX SDP 8.0)",
+   "trace": "trace-a970bc1ad1de.txt",
+   "output": "RESULT program=fixed_prio_channel metric=msgsend_rtt n=123 p50_ns=9334323 p99_ns=11023879 max_ns=23710426 over_1ms=123\n# exit 0 pid 2281491\n",
+   "recorded": "2026-12-05T03:47:06+00:00"
+  },
+  "fb0559a2a7a32d8d03814330763b6915722d8a48ba8424337f586bc5aeb09dac": {
+   "name": "fx-fixed_prio_channel-064642-1",
+   "build_ok": true,
+   "build_log": "$ qcc -Vgcc_ntox86_64 -O2 -Wall -Wextra -Wno-unused-parameter -o /work/.cache/fixer/fx-fixed_prio_channel-064642-1/fx-fixed_prio_channel-064642-1 /work/.cache/fixer/fx-fixed_prio_channel-064642-1/src/main.c\n\nbuilt fx-fixed_prio_channel-064642-1: 14088 bytes, qcc 12.2.0 gcc_ntox86_64 (QNX SDP 8.0)",
+   "trace": "trace-fb0559a2a7a3.txt",
+   "output": "RESULT program=fixed_prio_channel metric=msgsend_rtt n=350 p50_ns=224010 p99_ns=823943 max_ns=1047194 over_1ms=2\n# exit 0 pid 2383891\n",
+   "recorded": "2026-12-05T03:47:33+00:00"
+  }
+ },
+ "uname": "QNX qnxpulse 8.0.0 2026/10/30-09:10:05EDT x86pc x86_64"
+}

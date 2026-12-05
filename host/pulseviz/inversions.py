@@ -19,10 +19,17 @@ How threads are identified, since COMM events carry no sender tid:
   - the server is the thread RUNNING on the CPU that logged the matching
     REPLY_MESSAGE (fallback: the one that logged REC_MESSAGE for the rcvid).
 
+Mutexes (kind "mutex"): a thread blocked in THMUTEX is the waiter; the lock
+holder is the thread RUNNING on the CPU that logs the waiter's wake-up (the
+unlock happens there). The same three conditions are then replayed for the
+wait: holder READY below the waiter's priority while a thread in between runs.
+With PTHREAD_PRIO_INHERIT (the QNX default) the kernel boosts the holder and the
+trace shows it at the waiter's priority, so there is no episode.
+
 Limits: thread state events must be in the trace (do not filter out the THREAD
 class). When a dump is filtered to one process, CPU time taken by other
 processes is invisible; it is reported as `unseen_us` and never counted as an
-inversion. Mutex inversions are out of scope: this looks at message passing.
+inversion. Waits on condvars, semaphores and other sync objects are not judged.
 """
 from __future__ import annotations
 
@@ -37,6 +44,7 @@ STATES = {
     "THCONDVAR", "THJOIN", "THINTR", "THSEM", "THWAITCTX", "THNET_SEND", "THNET_REPLY",
 }
 BLOCKED_ON_SERVER = ("THSEND", "THREPLY")
+BLOCKED_ON_MUTEX = ("THMUTEX",)
 OPEN_REPLAY_BUDGET = 2_000_000     # events replayed for exchanges still open at the end of the trace
 MAX_TIMELINE_SEGS = 20_000
 
@@ -71,6 +79,11 @@ class _Block:
     rcvid: int | None
     blocked: bool                 # False until the client's THSEND/THREPLY is seen
     server: tuple | None = None
+    kind: str = "message"         # "message" (MsgSend) or "mutex" (pthread_mutex_lock)
+
+    @property
+    def wait_states(self) -> tuple:
+        return BLOCKED_ON_MUTEX if self.kind == "mutex" else BLOCKED_ON_SERVER
 
 
 @dataclass
@@ -107,6 +120,11 @@ class _Analyzer:
         self.running: dict = {}       # cpu -> key
         self.cpu_of: dict = {}        # key -> cpu
         self.blocks: dict = {}        # client key -> _Block
+        self.mblocks: dict = {}       # mutex waiter key -> _Block
+        self.mutex_waits = 0
+        self.mutex_unprotected = 0
+        self.mutex_unresolved = 0
+        self.mutex_wait_times: list = []
         self.rcvid_server: dict = {}
         self.names: dict = {}
         self.episodes: list = []
@@ -206,6 +224,7 @@ class _Analyzer:
             th = self.th[key] = _Thread()
         if prio is None:
             prio = th.prio
+        holder = self.running.get(cpu)            # before this event: who ran on the CPU that logged it
         i = len(self.ev)
         self.ev.append((t, cpu, key, state, prio))
         th.hist.append((i, state, prio))
@@ -234,6 +253,13 @@ class _Analyzer:
         elif b is not None and b.blocked and was_blocked:
             # the client left SEND/REPLY without a REPLY_MESSAGE (timeout, signal, pulse unblock)
             self._close(self.blocks.pop(key), t, i, None, False)
+        mb = self.mblocks.get(key)
+        if state in BLOCKED_ON_MUTEX:
+            if mb is None and prio is not None:
+                self.mblocks[key] = _Block(key, prio, t, i, self._snapshot(), None, True, kind="mutex")
+        elif mb is not None:
+            # the waiter got the lock: the unlocking thread (the holder) was running on this CPU
+            self._close(self.mblocks.pop(key), t, i, holder if holder != key else None, False)
 
     def _snapshot(self) -> dict:
         return {c: (k, self.th[k].prio) for c, k in self.running.items()}
@@ -264,12 +290,20 @@ class _Analyzer:
     def _close(self, b: _Block, t1, i1, server, still_open: bool) -> None:
         if server is None or server == b.client:
             server = b.server or self.rcvid_server.get(b.rcvid)
+        mutex = b.kind == "mutex"
         if not still_open:
-            self.exchanges += 1
-            self.blocked_times.append(t1 - b.t0)
+            if mutex:
+                self.mutex_waits += 1
+                self.mutex_wait_times.append(t1 - b.t0)
+            else:
+                self.exchanges += 1
+                self.blocked_times.append(t1 - b.t0)
         if server is None or server == b.client or server not in self.th:
             if not still_open:
-                self.unresolved += 1
+                if mutex:
+                    self.mutex_unresolved += 1
+                else:
+                    self.unresolved += 1
             return
         th = self.th[server]
         k = bisect_right(th.idx, b.i0 - 1)             # first server event inside the window
@@ -285,15 +319,18 @@ class _Analyzer:
             self._open_budget -= i1 - b.i0
 
         run = dict(b.running)
+        waits = b.wait_states
         blocked = b.blocked and b.i0 < len(self.ev) and self.ev[b.i0][2] == b.client \
-            and self.ev[b.i0][3] in BLOCKED_ON_SERVER  # block opened by the fallback: already blocked at t0
+            and self.ev[b.i0][3] in waits          # block opened by the fallback: already blocked at t0
         prev_t = b.t0
         wait = inv = unseen = higher = 0.0
         mids: dict = {}
         first_inv = last_inv = None
         low = s_prio if s_prio is not None else min(prios)
         for j in range(b.i0, i1 + 1):
-            t = self.ev[j][0] if j < i1 else t1
+            # multi-CPU dumps are ordered per buffer, not globally: an event of another CPU can carry a
+            # timestamp after the reply; clamp so an episode never counts time outside its own window
+            t = min(self.ev[j][0], t1) if j < i1 else t1
             dt = t - prev_t
             if dt > 0 and blocked and s_state == "THREADY" and s_prio is not None and s_prio < b.cprio:
                 wait += dt
@@ -324,18 +361,28 @@ class _Analyzer:
                 run[cpu] = (key, prio)
             if key == server:
                 s_state, s_prio = state, prio
-            elif key == b.client and state in BLOCKED_ON_SERVER:
+            elif key == b.client and state in waits:
                 blocked = True
 
         served_at = s_prio if s_prio is not None else min(prios)
         if not still_open and served_at < b.cprio:
-            self.unprotected += 1
+            if mutex:
+                self.mutex_unprotected += 1
+            else:
+                self.unprotected += 1
         if inv <= 0 or inv < self.min_us:
             return
         pre = sorted(mids.items(), key=lambda kv: -kv[1][1])
         top = max(p for _, (p, _) in pre)
         who = ", ".join(_label(k2, self.names) for k2, _ in pre[:3])
-        if served_at >= b.cprio:
+        base = th.pmin if th.pmin is not None else low
+        if mutex:
+            raised = f" (raised from {base})" if low > base else ""
+            hint = (f"mutex without priority inheritance: holder {_label(server, self.names)} ran at priority {low}{raised} "
+                    f"while a priority-{b.cprio} thread waited for the lock (mutex created with PTHREAD_PRIO_NONE?). "
+                    f"Use PTHREAD_PRIO_INHERIT, the QNX default, or PTHREAD_PRIO_PROTECT with a ceiling of at least "
+                    f"{b.cprio} (preempted by {who}).")
+        elif served_at >= b.cprio:
             hint = (f"server {_label(server, self.names)} reached priority {served_at} only after waiting at "
                     f"priority {low}: look for a second hop (the server itself blocked on a lower-priority "
                     "server) or a late priority change.")
@@ -347,6 +394,7 @@ class _Analyzer:
             hint += (f" Another {fmt_us(unseen)} of the wait has no visible CPU owner: the dump looks filtered, "
                      "analyse the unfiltered trace to see who ran.")
         self.episodes.append({
+            "kind": b.kind,
             "start_us": round(b.t0, 3), "end_us": round(t1, 3),
             "start": fmt_t(b.t0), "end": fmt_t(t1),
             "blocked_us": round(t1 - b.t0, 3),
@@ -358,8 +406,8 @@ class _Analyzer:
             "open": still_open,
             "client": {"pid": b.client[0], "tid": b.client[1], "priority": b.cprio,
                        "name": self.names.get(b.client[0])},
-            "server": {"pid": server[0], "tid": server[1], "priority": low,
-                       "priority_at_reply": served_at, "name": self.names.get(server[0])},
+            "server": {"pid": server[0], "tid": server[1], "priority": low, "base_priority": base,
+                       "priority_at_reply": served_at, "peak_priority": max(prios), "name": self.names.get(server[0])},
             "preemptors": [{"pid": k2[0], "tid": k2[1], "priority": p, "ran_us": round(d, 3),
                             "name": self.names.get(k2[0])} for k2, (p, d) in pre],
             "hint": hint,
@@ -391,6 +439,12 @@ class _Analyzer:
             "open_exchanges_skipped": self.open_skipped,
             "unresolved_exchanges": self.unresolved,
             "unprotected_exchanges": self.unprotected,
+            "mutex_waits": self.mutex_waits,
+            "open_mutex_waits": len(self.mblocks),
+            "unresolved_mutex_waits": self.mutex_unresolved,
+            "unprotected_mutex_waits": self.mutex_unprotected,
+            "median_mutex_wait_us": round(median(self.mutex_wait_times), 3) if self.mutex_wait_times else None,
+            "max_mutex_wait_us": round(max(self.mutex_wait_times), 3) if self.mutex_wait_times else None,
             "median_send_to_reply_us": round(median(bt), 3) if bt else None,
             "max_send_to_reply_us": round(max(bt), 3) if bt else None,
             "inversions": len(self.episodes),
@@ -409,8 +463,12 @@ class _Analyzer:
             for p in e["preemptors"]:
                 role[(p["pid"], p["tid"])] = "preemptor"
         for e in self.episodes:
-            role[(e["server"]["pid"], e["server"]["tid"])] = "server"
-            role[(e["client"]["pid"], e["client"]["tid"])] = "client"
+            mutex = e.get("kind") == "mutex"
+            role.setdefault((e["server"]["pid"], e["server"]["tid"]), "holder" if mutex else "server")
+            role.setdefault((e["client"]["pid"], e["client"]["tid"]), "waiter" if mutex else "client")
+            if not mutex:      # a message role wins over a mutex role (two_hop: the server is also a waiter)
+                role[(e["server"]["pid"], e["server"]["tid"])] = "server"
+                role[(e["client"]["pid"], e["client"]["tid"])] = "client"
         keys = list(self.th) if len(self.th) <= 16 else [k for k in self.th if k in role]
         keys.sort(key=lambda k: (-(self.th[k].pmax or 0), k))
         t_end = self.t_last
@@ -443,12 +501,102 @@ def analyze_file(path: str, **kw) -> dict:
     import sys
     if path == "-":
         text = sys.stdin.read()
+    elif path.endswith(".gz"):                   # large system-wide dumps are stored gzipped
+        import gzip
+        with gzip.open(path, "rt", encoding="utf-8", errors="replace") as f:
+            text = f.read()
     else:
         with open(path, encoding="utf-8", errors="replace") as f:
             text = f.read()
     res = analyze(text, **kw)
     res["trace"] = path
     return res
+
+
+def load_pidin_names(path: str) -> dict:
+    """pid -> program name from a `pidin -f anp` (or `pidin`) listing captured on the same target.
+
+    Kernel dumps filtered by traceprinter rarely carry process names; a pidin listing taken during or right
+    after the trace labels the system services (io-sock, devb-eide, procnto...) in reports."""
+    names: dict = {}
+    with open(path, encoding="utf-8", errors="replace") as f:
+        for line in f:
+            parts = line.split()
+            if len(parts) >= 2 and parts[0].isdigit() and not parts[1].isdigit():
+                names.setdefault(int(parts[0]), parts[1].rsplit("/", 1)[-1])
+    return names
+
+
+def apply_names(res: dict, names: dict) -> dict:
+    """Fill missing process names in the episodes (client, server, preemptors) from a pid -> name map."""
+    for e in res["episodes"]:
+        for who in [e["client"], e["server"], *e["preemptors"]]:
+            if not who.get("name") and who["pid"] in names:
+                who["name"] = names[who["pid"]]
+    return res
+
+
+def _who(d: dict, tid: bool = True) -> str:
+    base = f"{d['name']} pid {d['pid']}" if d.get("name") else f"pid {d['pid']}"
+    return f"{base} tid {d['tid']}" if tid else base
+
+
+def summarize(res: dict) -> list[dict]:
+    """Group episodes by (kind, client thread, server thread): one line per inversion *pattern*.
+
+    A system-wide trace can hold hundreds of episodes of the same bug; the groups say which code paths are
+    involved and which processes preempted them, so the report points at programs instead of timestamps."""
+    groups: dict = {}
+    for e in res["episodes"]:
+        c, s = e["client"], e["server"]
+        key = (e.get("kind", "message"), c["pid"], c["tid"], s["pid"], s["tid"])
+        g = groups.setdefault(key, {"kind": key[0], "client": dict(c), "server": dict(s), "episodes": 0,
+                                    "inversion_us": 0.0, "worst_us": 0.0, "first": e["start"],
+                                    "preemptors": {}, "hint": e["hint"].split(" (preempted by")[0]})
+        g["episodes"] += 1
+        g["inversion_us"] += e["inversion_us"]
+        g["worst_us"] = max(g["worst_us"], e["inversion_us"])
+        g["server"]["priority"] = min(g["server"]["priority"], s["priority"])
+        for p in e["preemptors"]:
+            pk = (p["pid"], p.get("name"))
+            q = g["preemptors"].setdefault(pk, {"pid": p["pid"], "name": p.get("name"), "priority": p["priority"],
+                                                 "episodes": 0, "ran_us": 0.0})
+            q["priority"] = max(q["priority"], p["priority"])
+            q["episodes"] += 1
+            q["ran_us"] += p["ran_us"]
+    out = []
+    for g in sorted(groups.values(), key=lambda g: -g["inversion_us"]):
+        g["preemptors"] = sorted(g["preemptors"].values(), key=lambda q: -q["ran_us"])
+        g["inversion_us"] = round(g["inversion_us"], 3)
+        for q in g["preemptors"]:
+            q["ran_us"] = round(q["ran_us"], 3)
+        out.append(g)
+    return out
+
+
+def report_summary(res: dict) -> str:
+    """Header of report() + one block per inversion pattern instead of one per episode."""
+    head = report({**res, "episodes": []}).splitlines()
+    if not res["episodes"]:
+        return "\n".join(head)
+    head = head[:-1]                                   # drop "no priority inversion found"
+    groups = summarize(res)
+    procs = {g["client"]["pid"] for g in groups} | {g["server"]["pid"] for g in groups}
+    head.append(f"{res['inversions']} priority inversion episode(s), {fmt_us(res['total_inversion_us'])} in total, "
+                f"worst {fmt_us(res['worst_inversion_us'])}: {len(groups)} pattern(s) in {len(procs)} process(es)")
+    for i, g in enumerate(groups, 1):
+        c, s = g["client"], g["server"]
+        what = "waits for a mutex held by" if g["kind"] == "mutex" else "blocked on"
+        head.append(f"P{i}  {g['episodes']} episode(s), {fmt_us(g['inversion_us'])} inverted, worst {fmt_us(g['worst_us'])}, "
+                    f"first at {g['first']}")
+        head.append(f"    {_who(c)} prio {c['priority']}  {what}  {_who(s)} prio {s['priority']}")
+        pre = ", ".join(f"{_who(q, tid=False)} prio {q['priority']} ({q['episodes']}x, {fmt_us(q['ran_us'])})"
+                        for q in g["preemptors"][:5])
+        head.append(f"    preempted by: {pre}")
+        top = max(q["priority"] for q in g["preemptors"])
+        hint = re.sub(r"above priority \d+", f"above priority {top}", g["hint"]).rstrip(". ") + "."
+        head.append(f"    fix: {hint}")
+    return "\n".join(head)
 
 
 def report(res: dict) -> str:
@@ -459,13 +607,17 @@ def report(res: dict) -> str:
         out.append(f"send-to-reply: median {fmt_us(res['median_send_to_reply_us'])}, "
                    f"max {fmt_us(res['max_send_to_reply_us'])}; served below the client's priority: "
                    f"{res['unprotected_exchanges']} of {res['exchanges']}")
+    if res.get("mutex_waits"):
+        out.append(f"mutex waits: {res['mutex_waits']}, median {fmt_us(res['median_mutex_wait_us'])}, "
+                   f"max {fmt_us(res['max_mutex_wait_us'])}; holder below the waiter's priority: "
+                   f"{res['unprotected_mutex_waits']} of {res['mutex_waits']}")
     if res["unresolved_exchanges"]:
         out.append(f"note: {res['unresolved_exchanges']} exchanges had no identifiable server thread and were not judged")
     if res["open_exchanges_skipped"]:
         out.append(f"note: {res['open_exchanges_skipped']} exchanges still open at the end were not replayed (trace too long)")
     if not res["episodes"]:
-        out.append("no priority inversion found" if res["exchanges"] else
-                   "no completed MsgSend exchange in this trace: nothing to judge")
+        out.append("no priority inversion found" if _judged(res) else
+                   "no completed MsgSend exchange or mutex wait in this trace: nothing to judge")
         return "\n".join(out)
     out.append(f"{res['inversions']} priority inversion episode(s), {fmt_us(res['total_inversion_us'])} in total, "
                f"worst {fmt_us(res['worst_inversion_us'])}")
@@ -473,23 +625,40 @@ def report(res: dict) -> str:
         c, s = e["client"], e["server"]
         pre = ", ".join(f"tid {p['tid']} prio {p['priority']} ran {fmt_us(p['ran_us'])}" for p in e["preemptors"])
         out.append(f"#{e['id']}  {e['start']} -> {e['end']}{'  (still blocked at end of trace)' if e['open'] else ''}")
-        out.append(f"    inverted for {fmt_us(e['inversion_us'])} of a {fmt_us(e['blocked_us'])} send-to-reply")
-        out.append(f"    client pid {c['pid']} tid {c['tid']} prio {c['priority']}  blocked on  "
-                   f"server pid {s['pid']} tid {s['tid']} prio {s['priority']}  preempted by  {pre}")
+        what = "mutex wait" if e.get("kind") == "mutex" else "send-to-reply"
+        out.append(f"    inverted for {fmt_us(e['inversion_us'])} of a {fmt_us(e['blocked_us'])} {what}")
+        if e.get("kind") == "mutex":
+            out.append(f"    thread pid {c['pid']} tid {c['tid']} prio {c['priority']}  waits for a mutex held by  "
+                       f"pid {s['pid']} tid {s['tid']} prio {s['priority']}  preempted by  {pre}")
+        else:
+            out.append(f"    client pid {c['pid']} tid {c['tid']} prio {c['priority']}  blocked on  "
+                       f"server pid {s['pid']} tid {s['tid']} prio {s['priority']}  preempted by  {pre}")
         out.append(f"    fix: {e['hint']}")
     return "\n".join(out)
 
 
+def _judged(res: dict) -> int:
+    """Blocking waits the detector could judge: MsgSend exchanges + mutex waits."""
+    return res["exchanges"] + res.get("mutex_waits", 0)
+
+
+def _waits(res: dict) -> str:
+    m = res.get("mutex_waits", 0)
+    return f"{res['exchanges']} exchanges" + (f" and {m} mutex waits" if m else "")
+
+
 def gate(res: dict, max_inversions: int, min_exchanges: int = 1) -> tuple[bool, list[str]]:
-    """CI check on a trace: fail when it holds more inversion episodes than allowed."""
+    """CI check on a trace: fail when it holds more inversion episodes than allowed.
+
+    `min_exchanges` counts MsgSend exchanges plus mutex waits: a trace with nothing to judge fails."""
     name = res.get("trace", "trace")
-    if res["exchanges"] < min_exchanges:
-        return False, [f"FAIL {name}: only {res['exchanges']} MsgSend exchanges (< {min_exchanges}); "
+    if _judged(res) < min_exchanges:
+        return False, [f"FAIL {name}: only {_waits(res)} (< {min_exchanges}); "
                        "an empty trace proves nothing"]
     n = res["inversions"]
     ok = n <= max_inversions
     lines = [f"{'PASS' if ok else 'FAIL'} {name}: {n} priority inversion episode(s) in "
-             f"{res['exchanges']} exchanges (limit {max_inversions})"
+             f"{_waits(res)} (limit {max_inversions})"
              + (f", worst {fmt_us(res['worst_inversion_us'])}" if n else "")]
     if not ok:
         lines += [f"  #{e['id']} {e['start']}: {fmt_us(e['inversion_us'])}: {e['hint']}" for e in res["episodes"][:5]]

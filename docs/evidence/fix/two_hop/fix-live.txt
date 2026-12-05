@@ -1,0 +1,30 @@
+[0] build + trace the unpatched program on QNX 8.0.0 x86_64 in QEMU (TCG), live
+[0] before: 100 inversion episode(s) in 185 exchanges; program: {'program': 'two_hop', 'metric': 'msgsend_rtt', 'n': 100, 'p50_ns': 8812088, 'p99_ns': 39500805, 'max_ns': 39500805, 'over_1ms': 100}
+[1] catalog: Remove _NTO_CHF_FIXED_PRIORITY from the server's channel
+[1] message episodes 100 -> 0; 5 episode(s) of another kind now visible: planning again from the new trace: patch kept
+[2] catalog: Give the mutex priority inheritance (PTHREAD_PRIO_INHERIT)
+[2] gate PASS: PASS attempt 2 trace: 0 priority inversion episode(s) in 339 exchanges and 11 mutex waits (limit 0)
+pulseviz fix: two_hop (codelab/bugs/two_hop)
+  proposer: deterministic patch catalog (no LLM, no API key)
+  target:   QNX 8.0.0 x86_64 in QEMU (TCG), live: qcc build + tracelogger on the target  [QNX qnxpulse 8.0.0 2026/10/30-09:10:05EDT x86pc x86_64]
+  before:   100 inversion episode(s), worst 19.50 ms; program msgsend_rtt p50 8.81 ms, p99 39.50 ms, max 39.50 ms
+  attempt 1: Remove _NTO_CHF_FIXED_PRIORITY from the server's channel [catalog] -> IMPROVED
+      FAIL attempt 1 trace: 5 priority inversion episode(s) in 199 exchanges and 8 mutex waits (limit 0), worst 13.04 ms; program msgsend_rtt p50 199 us, p99 16.80 ms, max 79.06 ms
+      message episodes 100 -> 0; 5 episode(s) of another kind now visible: planning again from the new trace
+      note: main.c:99 uses PTHREAD_PRIO_NONE; the trace this attempt was planned from shows no mutex episode, so it is not patched (yet)
+  attempt 2: Give the mutex priority inheritance (PTHREAD_PRIO_INHERIT) [catalog] -> PASS
+      PASS attempt 2 trace: 0 priority inversion episode(s) in 339 exchanges and 11 mutex waits (limit 0); program msgsend_rtt p50 186 us, p99 1.50 ms, max 3.10 ms
+  FIXED: 100 -> 0 inversion episodes; program p99 39.50 ms -> 1.50 ms (26.4x); program max 39.50 ms -> 3.10 ms (12.8x)
+  final patch:
+    --- a/main.c
+    +++ b/main.c
+    @@ -97,7 +97,7 @@
+     
+         pthread_mutexattr_init(&attr);
+    -    pthread_mutexattr_setprotocol(&attr, PTHREAD_PRIO_NONE);
+    +    pthread_mutexattr_setprotocol(&attr, PTHREAD_PRIO_INHERIT);
+         pthread_mutex_init(&calib_lock, &attr);
+    -    chid = ChannelCreate(_NTO_CHF_FIXED_PRIORITY);
+    +    chid = ChannelCreate(0);
+         int coid = ConnectAttach(0, 0, chid, _NTO_SIDE_CHANNEL, 0);
+         pthread_create(&t, NULL, pose_server, NULL);

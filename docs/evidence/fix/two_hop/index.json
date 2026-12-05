@@ -1,0 +1,29 @@
+{
+ "runs": {
+  "f8912af1a81af3607d809082e8034c3b0739ec3f95afc0a6f4b2ee0b39d51293": {
+   "name": "fx-two_hop-064506-0",
+   "build_ok": true,
+   "build_log": "$ qcc -Vgcc_ntox86_64 -O2 -Wall -Wextra -Wno-unused-parameter -o /work/.cache/fixer/fx-two_hop-064506-0/fx-two_hop-064506-0 /work/.cache/fixer/fx-two_hop-064506-0/src/main.c\n\nbuilt fx-two_hop-064506-0: 14416 bytes, qcc 12.2.0 gcc_ntox86_64 (QNX SDP 8.0)",
+   "trace": "trace-f8912af1a81a.txt",
+   "output": "RESULT program=two_hop metric=msgsend_rtt n=100 p50_ns=8812088 p99_ns=39500805 max_ns=39500805 over_1ms=100\n# exit 0 pid 1949715\n",
+   "recorded": "2026-12-05T03:45:36+00:00"
+  },
+  "707e4143cd5b0f50d2dc891015d452e0b6763bf8494992c3cff0a3d0536d2d7e": {
+   "name": "fx-two_hop-064506-1",
+   "build_ok": true,
+   "build_log": "$ qcc -Vgcc_ntox86_64 -O2 -Wall -Wextra -Wno-unused-parameter -o /work/.cache/fixer/fx-two_hop-064506-1/fx-two_hop-064506-1 /work/.cache/fixer/fx-two_hop-064506-1/src/main.c\n\nbuilt fx-two_hop-064506-1: 14416 bytes, qcc 12.2.0 gcc_ntox86_64 (QNX SDP 8.0)",
+   "trace": "trace-707e4143cd5b.txt",
+   "output": "RESULT program=two_hop metric=msgsend_rtt n=149 p50_ns=198826 p99_ns=16799020 max_ns=79063921 over_1ms=11\n# exit 0 pid 2052115\n",
+   "recorded": "2026-12-05T03:46:09+00:00"
+  },
+  "9a5fae6e1d01cb19321a921feffae9996ff8718b84babbd2052e3a902b972454": {
+   "name": "fx-two_hop-064506-2",
+   "build_ok": true,
+   "build_log": "$ qcc -Vgcc_ntox86_64 -O2 -Wall -Wextra -Wno-unused-parameter -o /work/.cache/fixer/fx-two_hop-064506-2/fx-two_hop-064506-2 /work/.cache/fixer/fx-two_hop-064506-2/src/main.c\n\nbuilt fx-two_hop-064506-2: 14416 bytes, qcc 12.2.0 gcc_ntox86_64 (QNX SDP 8.0)",
+   "trace": "trace-9a5fae6e1d01.txt",
+   "output": "RESULT program=two_hop metric=msgsend_rtt n=290 p50_ns=186419 p99_ns=1496780 max_ns=3095321 over_1ms=7\n# exit 0 pid 2162707\n",
+   "recorded": "2026-12-05T03:46:41+00:00"
+  }
+ },
+ "uname": "QNX qnxpulse 8.0.0 2026/10/30-09:10:05EDT x86pc x86_64"
+}

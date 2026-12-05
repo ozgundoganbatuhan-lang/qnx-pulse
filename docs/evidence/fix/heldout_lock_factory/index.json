@@ -1,0 +1,21 @@
+{
+ "runs": {
+  "d25f12712264067cca164d177bdb0815899160f288dec80f0ab5251ee4fa8053": {
+   "name": "fx-heldout_lock_factory-182658-0",
+   "build_ok": true,
+   "build_log": "$ qcc -Vgcc_ntox86_64 -O2 -Wall -Wextra -Wno-unused-parameter -o /work/.cache/fixer/fx-heldout_lock_factory-182658-0/fx-heldout_lock_factory-182658-0 /work/.cache/fixer/fx-heldout_lock_factory-182658-0/src/main.c\n\nbuilt fx-heldout_lock_factory-182658-0: 14256 bytes, qcc 12.2.0 gcc_ntox86_64 (QNX SDP 8.0)",
+   "trace": "trace-d25f12712264.txt",
+   "output": "RESULT program=heldout_lock_factory metric=lock_wait n=406 p50_ns=757 p99_ns=4152417 max_ns=11515041 over_1ms=6\n# exit 0 pid 12869651\n",
+   "recorded": "2026-12-05T15:27:20+00:00"
+  },
+  "e2f1940b5912d00c61f1cb98804bffb389b4d14defeb63469f8ec74995a23a14": {
+   "name": "fx-heldout_lock_factory-182658-1",
+   "build_ok": true,
+   "build_log": "$ qcc -Vgcc_ntox86_64 -O2 -Wall -Wextra -Wno-unused-parameter -o /work/.cache/fixer/fx-heldout_lock_factory-182658-1/fx-heldout_lock_factory-182658-1 /work/.cache/fixer/fx-heldout_lock_factory-182658-1/src/main.c\n\nbuilt fx-heldout_lock_factory-182658-1: 14256 bytes, qcc 12.2.0 gcc_ntox86_64 (QNX SDP 8.0)",
+   "trace": "trace-e2f1940b5912.txt",
+   "output": "RESULT program=heldout_lock_factory metric=lock_wait n=399 p50_ns=926 p99_ns=635588 max_ns=2388315 over_1ms=1\n# exit 0 pid 12980243\n",
+   "recorded": "2026-12-05T15:27:43+00:00"
+  }
+ },
+ "uname": "QNX qnxpulse 8.0.0 2026/10/30-09:10:05EDT x86pc x86_64"
+}

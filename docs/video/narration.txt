@@ -1,24 +1,20 @@
-qnx-pulse demo video: voice-over (target 2:50, hard limit under 3:00)
-Read at a calm pace. In the 1:20-1:50 segment, also read the real p50 (median) numbers shown on screen.
-Measured on QNX 8.0 in QEMU (TCG): the median ratio was 18x, 24x and 22x in three runs. Say "about twenty-two times" (the median of the three) unless the
-screen shows a different ratio in your take. Do not quote p99 as a single number: it varied from 38x to 81x.
+qnx-pulse demo video: voice-over (target 2:45, hard limit under 3:00). Founder's own voice.
+Read at a calm pace. Say the ratio that is on screen in your take (three runs gave 18x, 24x and 22x). Never quote p99 as one number.
 
-[0:00–0:12] A robot's control loop asks a server for data a thousand times a second. On QNX, how long can that request take, and what makes it slow? qnx-pulse answers that on your own target.
+[0:00–0:20] This QNX 8 program has a hundred priority inversions in its kernel trace. qnx-pulse patches the C source, rebuilds it with qcc, runs it on QNX again, and keeps the patch only if the new kernel trace is clean. The tool never decides it worked. The trace does.
 
-[0:12–0:30] This is QNX 8.0 in QEMU. qnx-pulse starts a prio-40 client and a prio-10 echo server on two channels, plus a prio-20 CPU hog, all pinned to one core with ThreadCtl runmask.
+[0:20–0:35] This is QNX 8.0 in QEMU. The first patch removed the fixed-priority flag from a channel. The new trace then showed five mutex inversions hiding behind it, so the second patch gave that mutex priority inheritance. Zero. No language model wrote either patch.
 
-[0:30–0:50] It is also a resource manager. Results live in the QNX path space, so any shell tool can read them, and you control the experiment by writing to /dev/pulse/ctl.
+[0:35–0:58] Our bugs are training bugs, so we also checked traces we did not write. An unfiltered trace of a stock QNX system: eight thousand messages between QNX's own services, zero inversions. Add one fixed-priority channel, and every episode lands on that one client and server, including the stock network and disk driver threads that also delayed it.
 
-[0:50–1:20] On the host, pulseviz connects over TCP. The sweep runs four scenarios: inheriting vs fixed-priority channel, with and without the hog. The chart shows how often a round trip exceeds a given time.
+[0:58–1:15] Underneath is a QNX probe that is also a resource manager. A priority-40 client, a priority-10 server on two channels and a priority-20 CPU hog, all on one core. Any shell can read the results.
 
-[1:20–1:50] Here is the inversion. With _NTO_CHF_FIXED_PRIORITY, the low-priority server waits behind the hog, so the high-priority client's median round trip is about twenty-two times slower. With QNX's default priority inheritance, the server is boosted to the client's priority, and the median does not move. Same code, one channel flag.
+[1:15–1:50] One sweep compares the inheriting channel with the fixed-priority one, with and without the hog. With the flag, the client's median round trip is about twenty times slower. With QNX's default inheritance, the median does not move. Same code, one flag.
 
-[1:50–2:00] You can drive it from the target shell too. The dashboard follows.
+[1:50–2:05] The kernel trace shows the mechanism: the moment the client sends, the server runs at the client's priority.
 
-[2:00–2:15] Then make it a test. pulseviz gate turns a recorded run into a CI check that fails the build when a latency budget or ratio is broken.
+[2:05–2:20] All of it runs in CI without QNX: ratio gates on a real recording, trace gates on real kernel traces, and the fix loop replayed from recorded runs.
 
-[2:15–2:25] Finally, self-healing. pulseviz spots the inversion live, switches back to inheritance, measures before and after, and names the line to fix.
+[2:20–2:35] At run time, the self-healing supervisor spots the same pattern on the live stream, switches the probe back to inheritance, measures before and after, and names the line to change.
 
-[2:25–2:40] Rule-based findings name the QNX mechanism behind each anomaly: inversion, timer granularity, VM noise. An optional AI explanation summarises a run for the team.
-
-[2:40–2:50] A 15-minute codelab walks through the same experiment from a short C program. Code is MIT on GitHub.
+[2:35–2:45] A fifteen-minute codelab teaches the experiment from a short C program. Everything is MIT on GitHub, and make judge replays it in a minute.

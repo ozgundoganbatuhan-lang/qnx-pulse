@@ -1,0 +1,21 @@
+pulseviz fix, round 5: planner freeze for the held-out runs
+
+Frozen 2026-12-05 15:25 UTC, BEFORE codelab/bugs/heldout_chain and codelab/bugs/heldout_lock_factory were written.
+Both were then run live exactly once (QNX 8.0.0 x86_64, QEMU TCG) with this planner:
+
+dfe8ab1f7988b54c1a96a4ee9f17ab8413da966aafb45241d2bc8be242dc62f3  host/pulseviz/fixer.py
+0a7cf0b2e164f96f8c3f7c8a1e0f74c8491ac5b9650143a00929736b9b08a1b6  host/pulseviz/inversions.py
+
+Changes after the freeze (found while writing unit tests, after both held-out runs):
+  fixer.py fix_server_prio_drop only: (1) a helper call between MsgReceive and MsgReply was ignored when the
+  serving function also changed its own priority elsewhere; (2) `if (c) SchedSet(...);` is now rewritten to
+  `if (c) (void)0;` instead of `if (c) 0;`. This rule fires only on "dropped" evidence, which none of the
+  held-out runs showed; `make fix-replay-heldout` re-checks that every held-out verdict is unchanged.
+  fixer.py after these changes:
+8f94e11d020b35110f932406db8887aa7055924cc7cccc6abedf6e320b27c028  host/pulseviz/fixer.py
+
+heldout_pipeline (round 4) is no longer a clean held-out test: its round-4 trace was used to diagnose the planner
+bug. Its round-5 live run is a re-test after the fix, reported separately. The round-4 NO-CANDIDATE run is kept
+unedited in heldout_pipeline/round4-no-candidate/.
+
+Bias note: the held-out programs and the catalog were written by the same authors.

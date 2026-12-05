@@ -31,5 +31,8 @@ license*.lic
 *.bak
 *.bak-*
 
-# draft videos (not part of the repo)
-docs/video/draft/*.mp4
+# draft videos and internal video notes (not part of the repo)
+docs/video/draft/
+
+# pulseviz fix work dirs and cost log
+.cache/
