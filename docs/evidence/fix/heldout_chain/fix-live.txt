@@ -1,15 +1,21 @@
 [0] build + trace the unpatched program on QNX 8.0.0 x86_64 in QEMU (TCG), live
-[0] before: 131 inversion episode(s) in 347 exchanges; program: {'program': 'heldout_chain', 'metric': 'msgsend_rtt', 'n': 131, 'p50_ns': 6592502, 'p99_ns': 18217221, 'max_ns': 39460735, 'over_1ms': 131}
+[0] before: 132 inversion episode(s) in 282 exchanges; program: {'program': 'heldout_chain', 'metric': 'msgsend_rtt', 'n': 133, 'p50_ns': 6854652, 'p99_ns': 17602632, 'max_ns': 32982748, 'over_1ms': 132}
 [1] catalog: Remove _NTO_CHF_FIXED_PRIORITY from the server's channel
-[1] message episodes 131 -> 1: patch kept
-[2] no further candidate for this evidence
+[1] gate PASS: PASS attempt 1 trace: 0 priority inversion episode(s) in 659 exchanges (limit 0)
 pulseviz fix: heldout_chain (codelab/bugs/heldout_chain)
   proposer: deterministic patch catalog (no LLM, no API key)
   target:   QNX 8.0.0 x86_64 in QEMU (TCG), live: qcc build + tracelogger on the target  [QNX qnxpulse 8.0.0 2026/10/30-09:10:05EDT x86pc x86_64]
-  before:   131 inversion episode(s), worst 26.72 ms; program msgsend_rtt p50 6.59 ms, p99 18.22 ms, max 39.46 ms
-  attempt 1: Remove _NTO_CHF_FIXED_PRIORITY from the server's channel [catalog] -> IMPROVED (gate FAIL, patch kept)
-      FAIL attempt 1 trace: 1 priority inversion episode(s) in 629 exchanges (limit 0), worst 7.28 ms; program msgsend_rtt p50 544 us, p99 2.90 ms, max 9.28 ms
-      message episodes 131 -> 1
-  attempt 2:  [] -> NO-CANDIDATE
-      no catalog fix matches this evidence and source
-  NOT-FIXED
+  before:   132 inversion episode(s), worst 21.71 ms; program msgsend_rtt p50 6.85 ms, p99 17.60 ms, max 32.98 ms
+  attempt 1: Remove _NTO_CHF_FIXED_PRIORITY from the server's channel [catalog] -> PASS
+      PASS attempt 1 trace: 0 priority inversion episode(s) in 659 exchanges (limit 0); program msgsend_rtt p50 544 us, p99 966 us, max 1.24 ms
+  FIXED: 132 -> 0 inversion episodes; program p99 17.60 ms -> 966 us (18.2x); program max 32.98 ms -> 1.24 ms (26.5x)
+  final patch:
+    --- a/main.c
+    +++ b/main.c
+    @@ -24,5 +24,5 @@
+     #include <sys/syspage.h>
+     
+    -#define TILE_CHAN_FLAGS (_NTO_CHF_UNBLOCK | _NTO_CHF_FIXED_PRIORITY)
+    +#define TILE_CHAN_FLAGS (_NTO_CHF_UNBLOCK)
+     #define MAX_ROUTES 20000
+     

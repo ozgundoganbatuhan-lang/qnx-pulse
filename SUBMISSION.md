@@ -20,7 +20,7 @@ whole 10 ms period. Sources and tests: `docs/IMPACT.md`.
 **Bonus prizes to enter (both allowed; a project can win only one):**
 - Best Use of QNX-specific Technologies: message passing and `_NTO_CHF_FIXED_PRIORITY` vs priority inheritance, mutex priority
   protocols, `tracelogger`/`traceprinter`, a resource manager (`/dev/pulse`), `name_attach`/`name_open`, `ThreadCtl` runmask,
-  `ClockCycles`, pulses, `qcc`
+  `ClockCycles`, pulses, procfs `DCMD_PROC_TIDSTATUS` (wait until a server thread is RECEIVE-blocked), `qcc`
 - Best Codelab/Tutorial: https://github.com/ozgundoganbatuhan-lang/qnx-pulse/blob/main/codelab/CODELAB.md
 
 **Repository:** https://github.com/ozgundoganbatuhan-lang/qnx-pulse (public, MIT)
@@ -49,9 +49,10 @@ git clone https://github.com/ozgundoganbatuhan-lang/qnx-pulse && cd qnx-pulse &&
 
 | Step | Shows | Data |
 |---|---|---|
-| `make test` | 803/803 C core checks (ASan/UBSan) + 91 Python tests | unit tests |
+| `make test` | 803/803 C core checks (ASan/UBSan) + 99 Python tests | unit tests |
 | `make fix-replay` | trace → patch → verdict for 4 training bugs, with diffs | REPLAY of live QNX 8.0 runs, labelled |
-| `make fix-replay-heldout` | the 3 held-out bugs: each replay must reach its live verdict (2 fixed, 1 failure) | REPLAY of live QNX 8.0 runs, labelled |
+| `make fix-replay-heldout` | the held-out bugs: each replay must reach its latest live verdict (first-contact failures kept unedited beside them) | REPLAY of live QNX 8.0 runs, labelled |
+| `make race-check` | a start-up race repeated live 8 + 8 times: 6/8 runs raced without the `server-receive-ready` patch, 0/8 with it | recorded live QNX 8.0 runs |
 | `make gate` | CI gates: PASS with inheritance, asserted FAIL without, PASS on the stock system-wide trace | real QNX 8.0 |
 | `make systemwide` | detector on unfiltered system-wide traces, grouped by pattern, named via `pidin` | real QNX 8.0 |
 | `make demo-web` | one dashboard page at http://127.0.0.1:8731: a recorded QNX run, its kernel trace (inversions hatched and tagged "INV") and the Fix card with before/after timelines + diff | recorded QNX 8.0 data |
@@ -120,6 +121,9 @@ source sha256, so `make fix-replay` reproduces the verdicts without QNX and repo
 ## What we learned
 - Priority inheritance is visible directly in the kernel trace and in `pidin` (the server listed at 40f while serving).
 - Fixing one inversion can reveal the next one; the plan has to come from the new trace, not the old one.
+- QNX can boost a server thread only after its first `MsgReceive()` on the channel (that is when the thread becomes
+  associated with it). A request sent during start-up waits at the server's own priority: a race that shows up in some runs
+  only, so we measure it over repeated live runs instead of trusting one.
 - Emulated targets show mechanisms and ratios; absolute budgets need hardware.
 
 ## Honest limits
@@ -132,15 +136,20 @@ source sha256, so `make fix-replay` reproduces the verdicts without QNX and repo
   | held-out, round 4 | `heldout_pipeline` | **failed**: 44 episodes found, no patch proposed (the "already boosted" check used the first priority the trace saw) |
   | held-out, round 5 (planner frozen first, each run once) | `heldout_lock_factory` | **fixed**, 28→0 in 1 attempt |
   | held-out, round 5 | `heldout_chain` | **failed**: 131→1, then no candidate (start-up race, `late` boost, no catalog rule) |
+  | held-out, round 6 (planner frozen first) | `heldout_resmgr` | **fixed**, 166→0 in 1 attempt (run 2: run 1 was invalid, the test program failed at `open()` and the loop wrongly said CLEAN; tool bug fixed) |
+  | held-out, round 6 | `heldout_warmup` | **failed**: the new start-up rule fired, but its patch broke the build (wait placed outside a brace-less loop) |
   | re-test after the fix | `heldout_pipeline` | fixed, 132→6→0 in 2 attempts (not a clean held-out result: its round-4 trace was used to diagnose) |
+  | re-test after the fix | `heldout_warmup` | fixed, 1→0 in 1 attempt (not a clean held-out result) |
+  | dev case (round-5 failure used to build the rule) | `heldout_chain` | live re-run 132→0 (race absent); race check: 6/8 runs raced with the channel fix alone, 0/8 with `server-receive-ready` |
 
-  Held-out so far: 1 of 3 fixed on first contact. n is small and the same authors wrote catalog and tests. Evidence:
-  `docs/evidence/fix/<bug>/`, freeze hashes in `docs/evidence/fix/round5-freeze.txt`. Condvar and semaphore waits are not judged.
+  Held-out so far: **2 of 5** fixed on first contact. n is small and the same authors wrote catalog and tests. Evidence:
+  `docs/evidence/fix/<bug>/`, freeze hashes in `docs/evidence/fix/round5-freeze.txt` and `round6-freeze.txt`. Condvar and
+  semaphore waits are not judged.
 - The optional Claude patch proposer is tested only with a mocked client and was not used for any result above; the optional
   AI explanation (`explain`) only summarises a run and is not part of any verdict.
 
 ## What's next
-Raspberry Pi 4 numbers, more catalog entries (condvars, start-up ordering for `late` boosts, priority changes made by another thread), and a GitHub Action
+Raspberry Pi 4 numbers, more catalog entries (condvars, priority changes made by another thread, library thread pools), and a GitHub Action
 that boots a QEMU target and runs the fix loop on every pull request.
 
 ## Built with

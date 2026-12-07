@@ -26,7 +26,7 @@ jobs:
       # The trace of the _NTO_CHF_FIXED_PRIORITY channel holds 2 episodes: the gate has to FAIL (asserted).
       - name: Trace gate, fixed-priority channel (expected FAIL, asserted)
         run: make gate-trace-must-fail
-      # pulseviz fix on the three training bugs, replaying the live QNX 8.0 runs in docs/evidence/fix
+      # pulseviz fix on the four training bugs, replaying the live QNX 8.0 runs in docs/evidence/fix
       # (same source sha256 -> recorded build log + kernel trace; no QNX, no API key).
       - name: Fix loop replay (trace -> patch -> 0 inversions)
         run: make fix-replay

@@ -17,7 +17,18 @@ The `heldout_*` programs were written **after** the catalog was frozen and run l
 |---|---|---|
 | `heldout_pipeline/` (round 4) | 3-stage pipeline, `_NTO_CHF_DISCONNECT \| _NTO_CHF_FIXED_PRIORITY`, lock set up in a helper, server at prio 12 | round 4: **NO-CANDIDATE** (planner bug); round 5 re-test after the fix: fixed in 2 attempts |
 | `heldout_lock_factory/` (round 5) | 2 waiters (35, 22), holder 8, `PTHREAD_PRIO_NONE` passed to a lock factory | **fixed**, 28 → 0 |
-| `heldout_chain/` (round 5) | client-boost chain 45 → 11 → 9, flag inside a `#define` | **not fixed**, 131 → 1; the last episode is a start-up race with no catalog rule |
+| `heldout_chain/` (round 5) | client-boost chain 45 → 11 → 9, flag inside a `#define` | **not fixed**, 131 → 1; the last episode is a start-up race with no catalog rule. Since round 6 a **dev case** for the `server-receive-ready` rule (see below) |
+| `heldout_warmup/` (round 6) | worker pool with `PTHREAD_EXPLICIT_SCHED` at 8, 5 ms warm-up before the receive loop (in a helper), created in a brace-less loop | **not fixed**: right rule, but the patch broke the build (wait outside the loop); re-test after the fix: 1 → 0 |
+| `heldout_resmgr/` (round 6) | resource manager on its own `_NTO_CHF_FIXED_PRIORITY` channel (flags from a helper), client uses `read()` | run 1 invalid (test program bug); run 2: **fixed**, 166 → 0 |
+
+**Start-up races (`late-startup`, round 6).** QNX boosts a server thread for a channel only once it is associated with
+it, at its first `MsgReceive()` (System Architecture, *Server boost*). A request sent earlier waits at the server's own
+priority. The detector marks such a wait when the trace saw the server thread created and never RECEIVE-blocked before the
+client blocked; the `server-receive-ready` rule then makes the creator wait (procfs `DCMD_PROC_TIDSTATUS`, at most ~2 s)
+until each thread that reaches `MsgReceive`/`dispatch_block` is RECEIVE-blocked. It changes no priority, flag or policy.
+On `heldout_chain` (dev case), repeated live 8 + 8 times: without the wait 6 of 8 runs raced, with it 0 of 8
+(`make race-check`, `docs/evidence/fix/heldout_chain/race-check/`). Not covered: threads created by a library
+(`thread_pool_create`), servers in another process, a `pthread_create()` split over several lines.
 
 ```sh
 cd host

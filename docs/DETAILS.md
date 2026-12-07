@@ -13,7 +13,7 @@ make judge        # Python 3 standard library + a C compiler; about 1 minute
 
 | Step | What you see | Real QNX data or simulated? |
 |---|---|---|
-| `make test` | 803/803 C core checks (ASan/UBSan) + 91 Python tests | unit tests |
+| `make test` | 803/803 C core checks (ASan/UBSan) + 99 Python tests | unit tests |
 | `make fix-replay` | the fix loop for the four training bugs (held-out bugs: `make fix-replay-heldout`): `two_hop` goes **100 → 5 → 0** inversion episodes in 2 attempts, with the diff | **REPLAY** of live QNX 8.0 runs (recorded build logs + kernel traces, matched by source sha256; labelled REPLAY) |
 | `make gate` | CI gates on a real QNX recording and real kernel traces: PASS where inheritance is on, an asserted FAIL where it is off | real QNX 8.0 data |
 | `make systemwide` | the detector on **unfiltered, system-wide** QNX 8.0 traces it was not written for: 8,057 exchanges between stock QNX services → 0 inversions; the same system plus one bad channel → every episode attributed to that one client/server pair | real QNX 8.0 data |
@@ -37,8 +37,10 @@ The live version of the loop is `make fix-live BUG=two_hop` and needs the QNX SD
 - **Closed loop on a real target, judged by the kernel.** Diagnosis → patch → `qcc` → run on QNX 8.0 → `traceprinter` →
   `gate --max-inversions 0`. In `two_hop` the first patch removes all 100 message-passing episodes and **exposes 5 mutex
   episodes that were invisible before**; the second attempt is planned from the new trace and reaches 0.
-- **No LLM in the default path.** Patches come from a deterministic catalog (remove `_NTO_CHF_FIXED_PRIORITY`,
-  `PTHREAD_PRIO_NONE` → `PTHREAD_PRIO_INHERIT`, or a priority ceiling). An optional Claude proposer goes through the same
+- **No LLM in the default path.** Patches come from a deterministic catalog of five rules, each gated by its own trace
+  evidence: remove `_NTO_CHF_FIXED_PRIORITY`, `PTHREAD_PRIO_NONE` → `PTHREAD_PRIO_INHERIT`, a priority ceiling, drop a priority
+  change a server makes on itself while serving, and (round 6) hold clients back until each server thread is RECEIVE-blocked
+  (a start-up race, see `codelab/bugs/README.md`). An optional Claude proposer goes through the same
   build, run and gate; it was not used for any published result.
 - **Checked on traces we did not write.** On a 5-second unfiltered trace of a stock QNX 8.0 system (115,969 events, 139 threads,
   8,057 `MsgSend` exchanges and 80 mutex waits between `procnto`, `io-sock`, `devb-eide`, `pipe`, `slogger2`...), the detector
@@ -54,9 +56,10 @@ The live version of the loop is `make fix-live BUG=two_hop` and needs the QNX SD
 
 - The target is **QNX 8.0 in QEMU with TCG** (software emulation) on an Intel Mac. Ratios between scenarios are reliable;
   absolute times are emulation times. No measurement on hardware yet (`make ARCH=aarch64le` builds for a Raspberry Pi 4).
-- The three programs the fix loop repairs are **training bugs we wrote** (`codelab/bugs/`). The system-wide traces show that
-  the detector stays quiet on QNX's own services and attributes a real inversion correctly, but the patch catalog has only
-  three entries.
+- The programs the fix loop repairs are **bugs we wrote** (`codelab/bugs/`: four training bugs, then held-out bugs written
+  after a recorded planner freeze). The system-wide traces show that the detector stays quiet on QNX's own services and
+  attributes a real inversion correctly, but the patch catalog has only five rules, and catalog and held-out bugs come from
+  the same authors.
 - Waits on condvars and semaphores are not judged. Sends to servers outside a filtered dump are counted as unresolved and
   not judged (the system-wide traces have no such filter).
 - `make fix-replay` replays recorded runs; anything not recorded for the exact source hash is reported as not verified.

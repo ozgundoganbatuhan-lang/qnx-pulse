@@ -1,0 +1,34 @@
+pulseviz fix, round 6: planner freeze for the fresh held-out runs
+
+Frozen 2026-12-06 14:39 UTC, BEFORE codelab/bugs/heldout_warmup and codelab/bugs/heldout_resmgr were written.
+Each is then run live exactly once (QNX 8.0.0 x86_64, QEMU TCG) with this planner:
+
+70a04b6e1222e1ac4787a322b7a651dd86edd4158b58c64e7088257afb8840a6  host/pulseviz/fixer.py
+7e41db7d363fcdbe2298b356fa8743f9044cf6bb0af26ed205fc1f0c8a8f1c7e  host/pulseviz/inversions.py
+
+What changed since round 5 (round5-freeze.txt): the detector records, per message wait, whether the server thread had
+ever been RECEIVE-blocked before the client blocked (received_before; unknown unless the trace saw the thread created),
+the planner classifies such late boosts as late-startup, and the catalog gained server-receive-ready (wait until each
+server thread is RECEIVE-blocked, via procfs DCMD_PROC_TIDSTATUS, before clients start). Developed on heldout_chain,
+whose round-5 failure was this class: heldout_chain is therefore a dev case from now on, reported separately.
+
+Bias note: the held-out programs and the catalog were written by the same authors.
+
+Runs with the frozen planner (each held-out program run live once by the loop):
+  heldout_warmup: NOT FIXED. Before: 1 episode (late-startup, worst 24.8 ms). The right rule fired
+    (server-receive-ready) but its patch inserted the wait on a new line after a pthread_create() that was the body of
+    a brace-less for loop; the wait fell outside the loop and qcc rejected it (BUILD-FAILED, patch reverted), then
+    no candidate. Unedited in heldout_warmup/round6-build-failed/.
+  heldout_resmgr, run 1: INVALID TEST. The test program itself failed before its first request (open() of its own
+    resource manager path returned ENOENT: resmgr_attach needs _RESMGR_FLAG_SELF for that). The frozen planner
+    reported CLEAN for a program that printed no RESULT line: a tool bug. Unedited in heldout_resmgr/run1-program-failed/.
+    The test program was fixed (one flag, no change to the bug), smoke-run for 0.05 s without a trace to check open().
+  heldout_resmgr, run 2 (same frozen planner): FIXED, 166 -> 0 in 1 attempt (channel-inherit, flag inside a helper).
+
+Changes after the freeze (after all runs above):
+  fixer.py server-receive-ready: the wait is now written as one compound statement on the call's own line,
+    "{ pthread_create(...); pulseviz_wait_receive_ready(t); }", valid as the body of a brace-less loop or if.
+  fixer.py run_fix: a captured baseline with 0 episodes but no RESULT line is "error: nothing judged", not "clean".
+  heldout_warmup was then re-run live as a RE-TEST (not a held-out result): FIXED, 1 -> 0 in 1 attempt.
+  fixer.py after these changes:
+6533c1ecd9d6c9ffbcaf87f13230a01b9f2a5e0a8f089627c7263f88ccb52ecf  host/pulseviz/fixer.py

@@ -1,0 +1,58 @@
+[0] build + trace the unpatched program on QNX 8.0.0 x86_64 in QEMU (TCG), live
+[0] before: 1 inversion episode(s) in 334 exchanges; program: {'program': 'heldout_warmup', 'metric': 'msgsend_rtt', 'n': 253, 'p50_ns': 351553, 'p99_ns': 878875, 'max_ns': 29703480, 'over_1ms': 2}
+[1] catalog: Start clients only after each server thread is RECEIVE-blocked
+[1] gate PASS: PASS attempt 1 trace: 0 priority inversion episode(s) in 362 exchanges (limit 0)
+pulseviz fix: heldout_warmup (codelab/bugs/heldout_warmup)
+  proposer: deterministic patch catalog (no LLM, no API key)
+  target:   QNX 8.0.0 x86_64 in QEMU (TCG), live: qcc build + tracelogger on the target  [QNX qnxpulse 8.0.0 2026/10/30-09:10:05EDT x86pc x86_64]
+  before:   1 inversion episode(s), worst 18.55 ms; program msgsend_rtt p50 352 us, p99 879 us, max 29.70 ms
+  attempt 1: Start clients only after each server thread is RECEIVE-blocked [catalog] -> PASS
+      PASS attempt 1 trace: 0 priority inversion episode(s) in 362 exchanges (limit 0); program msgsend_rtt p50 349 us, p99 728 us, max 792 us
+  FIXED: 1 -> 0 inversion episodes; program p99 879 us -> 728 us (1.2x); program max 29.70 ms -> 792 us (37.5x)
+  final patch:
+    --- a/main.c
+    +++ b/main.c
+    @@ -25,4 +25,36 @@
+     #include <sys/neutrino.h>
+     #include <sys/syspage.h>
+    +
+    +/* pulseviz fix (server-receive-ready): QNX boosts a server thread for a channel only once the thread is
+    + * associated with it, at its first MsgReceive() (System Architecture, "Server boost"). A request sent before
+    + * that waits at the server's own priority, below any mid-priority thread. Block the creator until the new
+    + * thread is RECEIVE-blocked (procfs DCMD_PROC_TIDSTATUS), at most ~2 s; then clients can start. */
+    +#include <devctl.h>
+    +#include <errno.h>
+    +#include <fcntl.h>
+    +#include <pthread.h>
+    +#include <string.h>
+    +#include <sys/procfs.h>
+    +#include <sys/states.h>
+    +#include <time.h>
+    +#include <unistd.h>
+    +static void pulseviz_wait_receive_ready(pthread_t tid)
+    +{
+    +    int fd = open("/proc/self/ctl", O_RDONLY);
+    +    if (fd == -1)
+    +        return;
+    +    for (int polls = 0; polls < 4000; polls++) {
+    +        procfs_status st;
+    +        memset(&st, 0, sizeof st);
+    +        st.tid = tid;
+    +        if (devctl(fd, DCMD_PROC_TIDSTATUS, &st, sizeof st, NULL) != EOK || st.tid != tid)
+    +            break;                                 /* thread gone: nothing to wait for */
+    +        if (st.state == STATE_RECEIVE)
+    +            break;
+    +        struct timespec ts = { 0, 500000 };
+    +        nanosleep(&ts, NULL);
+    +    }
+    +    close(fd);
+    +}
+     
+     #define POOL 2
+    @@ -122,5 +154,5 @@
+         pthread_attr_setschedparam(&attr, &sp);
+         for (int i = 0; i < POOL; i++)
+    -        pthread_create(&pool[i], &attr, calib_worker, table[i]);
+    +        { pthread_create(&pool[i], &attr, calib_worker, table[i]); pulseviz_wait_receive_ready(pool[i]); }  /* pulseviz fix: calib_worker() must be RECEIVE-blocked before any client sends */
+         pin_cpu0();
+         set_self(SCHED_FIFO, 42);

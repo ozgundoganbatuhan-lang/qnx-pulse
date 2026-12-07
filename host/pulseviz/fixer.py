@@ -159,6 +159,9 @@ def _inheritance(e: dict) -> str:
       dropped        the holder did reach it (inheritance worked) but was below it again before the wait
                      ended: something lowered the boosted holder (a priority change while serving)
       late           the holder reached the waiter's priority only at the end: a second hop or a late boost
+      late-startup   a late boost of a server thread that had never been RECEIVE-blocked before the wait (the trace
+                     saw it created): QNX associates a thread with a channel at its first MsgReceive and can boost
+                     only associated threads, so a request sent before that waits at the thread's own priority
 
     Decided per wait from the trace itself. The thread's own base priority is NOT used: a server that set
     its own priority to 12 is not "boosted" just because the trace first saw it at the default 10."""
@@ -166,6 +169,8 @@ def _inheritance(e: dict) -> str:
     at_reply = s.get("priority_at_reply", s["priority"])
     peak = s.get("peak_priority", max(s["priority"], at_reply))
     if at_reply >= cprio:
+        if e.get("kind", "message") == "message" and s.get("received_before") is False:
+            return "late-startup"
         return "late"
     return "dropped" if peak >= cprio else "not-inherited"
 
@@ -432,8 +437,144 @@ def fix_server_prio_drop(ev: dict, files: dict) -> Candidate | None:
         out, unified_diff(files, out), where=where, kind="message")
 
 
+# ---- start-up ordering: a server thread must be RECEIVE-blocked before clients send ----------------------
+_THREAD_CREATE = re.compile(r"\bpthread_create\s*\(")
+# where a thread blocks to receive: MsgReceive itself, or the dispatch layer that calls it (resource managers)
+_RECEIVE_POINT = re.compile(r"\b(?:MsgReceivev?(?:_r)?|dispatch_block|resmgr_block)\s*\(")
+_HELPER = "pulseviz_wait_receive_ready"
+_HELPER_SRC = """
+/* pulseviz fix (server-receive-ready): QNX boosts a server thread for a channel only once the thread is
+ * associated with it, at its first MsgReceive() (System Architecture, "Server boost"). A request sent before
+ * that waits at the server's own priority, below any mid-priority thread. Block the creator until the new
+ * thread is RECEIVE-blocked (procfs DCMD_PROC_TIDSTATUS), at most ~2 s; then clients can start. */
+#include <devctl.h>
+#include <errno.h>
+#include <fcntl.h>
+#include <pthread.h>
+#include <string.h>
+#include <sys/procfs.h>
+#include <sys/states.h>
+#include <time.h>
+#include <unistd.h>
+static void %s(pthread_t tid)
+{
+    int fd = open("/proc/self/ctl", O_RDONLY);
+    if (fd == -1)
+        return;
+    for (int polls = 0; polls < 4000; polls++) {
+        procfs_status st;
+        memset(&st, 0, sizeof st);
+        st.tid = tid;
+        if (devctl(fd, DCMD_PROC_TIDSTATUS, &st, sizeof st, NULL) != EOK || st.tid != tid)
+            break;                                 /* thread gone: nothing to wait for */
+        if (st.state == STATE_RECEIVE)
+            break;
+        struct timespec ts = { 0, 500000 };
+        nanosleep(&ts, NULL);
+    }
+    close(fd);
+}
+""" % _HELPER
+
+
+def _split_args(text: str) -> list[str]:
+    """Top-level comma split of a call's argument text."""
+    out, depth, cur = [], 0, ""
+    for ch in text:
+        depth += {"(": 1, "[": 1, "{": 1, ")": -1, "]": -1, "}": -1}.get(ch, 0)
+        if ch == "," and depth == 0:
+            out.append(cur.strip())
+            cur = ""
+        else:
+            cur += ch
+    out.append(cur.strip())
+    return out
+
+
+def _receivers(files: dict) -> set:
+    """Functions of these sources that reach MsgReceive (or dispatch_block/resmgr_block, which call it), directly or
+    through other functions of the sources (transitive over the call graph: a server loop in a helper still counts).
+    Threads a library creates (thread_pool_create) are not visible here: no pthread_create in the sources."""
+    body, calls = {}, {}
+    for text in files.values():
+        lines = text.splitlines()
+        for fname, a, b in _functions(text):
+            code = [l for l in lines[a:b + 1] if not _COMMENT.match(l)]
+            body[fname] = any(_RECEIVE_POINT.search(l) for l in code)
+            calls[fname] = {m[1] for l in code for m in _CALL.finditer(l)} - {fname}
+    found = {f for f, direct in body.items() if direct}
+    while True:
+        more = {f for f, cs in calls.items() if f not in found and cs & found}
+        if not more:
+            return found
+        found |= more
+
+
+def fix_server_receive_ready(ev: dict, files: dict) -> Candidate | None:
+    """Evidence: message waits classified late-startup: the server thread reached the client's priority only when
+    it first received, and the trace shows it had never been RECEIVE-blocked before the client sent (a start-up
+    race; QNX can boost only a thread associated with the channel, i.e. after its first MsgReceive).
+    Source: every pthread_create() whose start routine reaches MsgReceive (directly or via helpers), written as
+    one statement on one line. Fix: right after it, block the creator until the new thread is RECEIVE-blocked
+    (procfs DCMD_PROC_TIDSTATUS). The class fix is start-up ORDERING; it does not change any priority, flag or
+    scheduling policy, and costs one wait per server thread at start-up."""
+    k = ev["kinds"].get("message")
+    if not k or not k["inheritance"].get("late-startup"):
+        return None
+    servers = _receivers(files)
+    if not servers or any(_HELPER in t for t in files.values()):
+        return None
+    out, where = {}, []
+    for name, text in files.items():
+        lines = text.splitlines(True)
+        added = []
+        for n, line in enumerate(lines):
+            if _COMMENT.match(line) or not (m := _THREAD_CREATE.search(line)):
+                continue
+            end = _call_span(line, m.start())
+            head, rest = line[:m.start()].strip(), line[end:].strip() if end > 0 else ""
+            if end < 0 or rest != ";" or not (head == "" or re.fullmatch(r"[A-Za-z_][\w.\->\[\]]*\s*=", head)):
+                continue                               # not a plain one-line statement: leave it, report nothing
+            args = _split_args(line[line.index("(", m.start()) + 1:end - 1])
+            if len(args) != 4 or args[2].lstrip("&").strip() not in servers:
+                continue
+            tid = args[0]
+            if tid in ("NULL", "0", "nullptr"):
+                continue                               # the thread id is not kept: cannot wait for it
+            tid = tid[1:].strip() if tid.startswith("&") else f"*({tid})"
+            indent = re.match(r"\s*", line)[0]
+            # one compound statement on the same line: still ONE statement where the call was the body of a
+            # brace-less for/while/if (round 6: a new line after it fell outside the loop and broke the build)
+            added.append((n, f"{indent}{{ {line.strip()} {_HELPER}({tid}); }}  /* pulseviz fix: "
+                             f"{args[2].lstrip('&').strip()}() must be RECEIVE-blocked before any client sends */\n"))
+        if not added:
+            out[name] = text
+            continue
+        for n, new in added:
+            lines[n] = new
+        last_inc = max((i for i, l in enumerate(lines) if l.lstrip().startswith("#include")), default=-1)
+        lines.insert(last_inc + 1, _HELPER_SRC)
+        out[name] = "".join(lines)
+        final = out[name].splitlines()
+        orig = {new.strip(): text.splitlines()[n].strip() for n, new in added}
+        for i, l in enumerate(final):
+            if _HELPER + "(" in l:
+                where.append({"file": name, "line": i + 1, "before": orig.get(l.strip(), ""), "after": l.strip()})
+    if not where:
+        return None
+    where.sort(key=lambda w: (w["file"], w["line"]))
+    return Candidate(
+        "server-receive-ready", "Start clients only after each server thread is RECEIVE-blocked",
+        f"{k['inheritance']['late-startup']} message-passing episode(s): a priority-{k['waiter_priority']} client sent "
+        f"before the server thread's first MsgReceive; the server waited READY at priority {k['holder_priority']} "
+        f"while priority {k['preemptor_priority']} ran and was boosted only when it received. QNX associates a "
+        "thread with a channel at its first MsgReceive and can boost only associated threads; waiting for each "
+        "server thread to be RECEIVE-blocked closes that window.",
+        out, unified_diff(files, out), where=where, kind="message")
+
+
 # Ordered: the first rule that matches the evidence and the source is tried first.
-CATALOG = (fix_channel_inherit, fix_server_prio_drop, fix_mutex_inherit, fix_mutex_ceiling)
+CATALOG = (fix_channel_inherit, fix_server_prio_drop, fix_mutex_inherit, fix_mutex_ceiling, fix_server_receive_ready)
 
 
 def catalog_candidates(ev: dict, files: dict) -> list[Candidate]:
@@ -838,15 +979,22 @@ def run_fix(src: str | Path, runner=None, proposer=None, trace_text: str | None 
         if not r.ok:
             report.update(status="error", message="capturing the baseline trace failed", run_log=r.log)
             return report
-        trace_text, out0 = r.trace, r.output
+        trace_text, out0, captured = r.trace, r.output, True
         report["baseline_build"] = {"ok": True, "log": b.log, "seconds": round(b.seconds, 1)}
     else:
-        out0 = ""
+        out0, captured = "", False
     res0 = inv.analyze(trace_text, timeline=True)
     before = _summary(res0, out0)
     report["before"] = before
     log(f"[0] before: {res0['inversions']} inversion episode(s) in {inv._waits(res0)}"
         + (f"; program: {before['result']}" if before["result"] else ""))
+    if not res0["inversions"] and captured and not before["result"]:
+        # round 6: a program that failed (here: open() before its own resource manager could answer) shows no
+        # inversion because it never ran its loop; that is not "clean"
+        report.update(status="error", message="the unpatched program printed no RESULT line (it failed or hung): "
+                      "nothing was judged", output=out0[-1500:])
+        log("[0] the unpatched program printed no RESULT line: nothing judged")
+        return report
     if not res0["inversions"]:
         report.update(status="clean", message="the trace holds no priority inversion: nothing to fix")
         return report

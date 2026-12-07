@@ -1,0 +1,13 @@
+{
+ "runs": {
+  "55ca35c86240d82ade93cf1ca3701b6b1ae07cf1e60b883f728aea3725dbeeef": {
+   "name": "fx-heldout_warmup-174040-0",
+   "build_ok": true,
+   "build_log": "$ qcc -Vgcc_ntox86_64 -O2 -Wall -Wextra -Wno-unused-parameter -o /work/.cache/fixer/fx-heldout_warmup-174040-0/fx-heldout_warmup-174040-0 /work/.cache/fixer/fx-heldout_warmup-174040-0/src/main.c\n\nbuilt fx-heldout_warmup-174040-0: 14288 bytes, qcc 12.2.0 gcc_ntox86_64 (QNX SDP 8.0)",
+   "trace": "trace-55ca35c86240.txt",
+   "output": "RESULT program=heldout_warmup metric=msgsend_rtt n=255 p50_ns=316759 p99_ns=708039 max_ns=36492932 over_1ms=1\n# exit 0 pid 27783187\n",
+   "recorded": "2026-12-06T14:40:56+00:00"
+  }
+ },
+ "uname": "QNX qnxpulse 8.0.0 2026/10/30-09:10:05EDT x86pc x86_64"
+}

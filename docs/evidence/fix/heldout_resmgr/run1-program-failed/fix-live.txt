@@ -1,0 +1,7 @@
+[0] build + trace the unpatched program on QNX 8.0.0 x86_64 in QEMU (TCG), live
+[0] before: 0 inversion episode(s) in 91 exchanges
+pulseviz fix: heldout_resmgr (codelab/bugs/heldout_resmgr)
+  proposer: deterministic patch catalog (no LLM, no API key)
+  target:   QNX 8.0.0 x86_64 in QEMU (TCG), live: qcc build + tracelogger on the target  [QNX qnxpulse 8.0.0 2026/10/30-09:10:05EDT x86pc x86_64]
+  before:   0 inversion episode(s), worst 0 us
+  CLEAN: the trace holds no priority inversion: nothing to fix

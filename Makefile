@@ -1,5 +1,5 @@
 # Convenience targets. The QNX build itself lives in target/Makefile.
-.PHONY: test gate gate-inherit gate-fixed-must-fail gate-trace gate-trace-must-fail gate-systemwide systemwide judge inversions heal-sim fix-replay fix-replay-heldout fix-live fix-web demo-web sim web qnx clean
+.PHONY: test gate gate-inherit gate-fixed-must-fail gate-trace gate-trace-must-fail gate-systemwide systemwide judge inversions heal-sim fix-replay fix-replay-heldout race-check fix-live fix-web demo-web sim web qnx clean
 REC ?= docs/runs/run-20261204-tcg-1proc-1.json
 test:            ## host-side tests: C core + Python (no QNX needed)
 	$(MAKE) -C target host-test
@@ -27,6 +27,7 @@ judge:           ## the 2-minute judge path, no QNX needed: tests, the fix loop 
 	$(MAKE) test
 	$(MAKE) fix-replay
 	$(MAKE) fix-replay-heldout
+	$(MAKE) race-check
 	$(MAKE) gate
 	$(MAKE) systemwide
 inversions:      ## priority inversions in a traceprinter dump: make inversions TRACE=my-trace.txt
@@ -36,8 +37,10 @@ heal-sim:        ## self-healing supervisor on simulated data: baseline, inject 
 BUG ?= two_hop
 fix-replay:      ## trace -> C patch -> verdict for all 4 training bugs, replaying the recorded QNX 8.0 runs (no QNX needed)
 	cd host && for b in fixed_prio_channel mutex_no_inherit two_hop prio_drop_server; do python3 -m pulseviz fix --src ../codelab/bugs/$$b --target replay || exit 1; done
-fix-replay-heldout: ## the 3 held-out bugs, replayed: each must reproduce its live verdict (2 fixed, heldout_chain NOT fixed)
+fix-replay-heldout: ## the 5 held-out bugs, replayed: each must reproduce its latest live verdict (first-contact failures kept in round*/ subdirs)
 	@sh scripts/expect-heldout.sh
+race-check:      ## the start-up race, repeated live 8+8 times without/with the server-receive-ready patch (recorded counts, no QNX)
+	python3 scripts/race_check.py --summary docs/evidence/fix/heldout_chain/race-check
 fix-live:        ## the same loop LIVE on this repo's QNX 8.0 QEMU target (needs SDP + running target): make fix-live BUG=two_hop
 	cd host && python3 -m pulseviz fix --src ../codelab/bugs/$(BUG) --target qemu --record ../docs/evidence/fix/$(BUG) --report ../docs/evidence/fix/$(BUG)/report.json
 fix-web:         ## Fix card in the dashboard for the recorded live run: make fix-web BUG=two_hop

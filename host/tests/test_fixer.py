@@ -464,6 +464,10 @@ class Round5Planner(unittest.TestCase):
             self.assertEqual(self.ev(trace)["kinds"]["message"]["inheritance"], {want: 1})
         late = {"client": {"priority": 45}, "server": {"priority": 9, "priority_at_reply": 45}}
         self.assertEqual(fixer._inheritance(late), "late")
+        startup = {"client": {"priority": 45}, "server": {"priority": 9, "priority_at_reply": 45, "received_before": False}}
+        self.assertEqual(fixer._inheritance(startup), "late-startup")
+        self.assertEqual(fixer._inheritance({**startup, "kind": "mutex"}), "late")     # association is a channel notion
+        self.assertEqual(fixer._inheritance({**startup, "server": {**startup["server"], "received_before": None}}), "late")
         old_report = {"client": {"priority": 40}, "server": {"priority": 10}}     # pre-round-5 episode fields
         self.assertEqual(fixer._inheritance(old_report), "not-inherited")
 
@@ -496,12 +500,113 @@ class Round5Planner(unittest.TestCase):
             self.assertEqual(c.files["m.c"], f"// PTHREAD_PRIO_NONE in a comment\n{after}\n")
 
 
+SERVER_POOL_C = """#include <pthread.h>
+#include <sys/neutrino.h>
+static int chid;
+static void serve_loop(void)
+{
+    char b[8];
+    for (;;) {
+        rcvid_t id = MsgReceive(chid, b, 8, NULL);
+        MsgReply(id, 0, b, 8);
+    }
+}
+static void *worker(void *a)
+{
+    serve_loop();
+    return 0;
+}
+static void *hog(void *a)
+{
+    for (;;) ;
+    return 0;
+}
+int main(void)
+{
+    pthread_t t[2], h;
+    pthread_attr_t attr;
+    int rc;
+    chid = ChannelCreate(0);
+    for (int i = 0; i < 2; i++)
+        rc = pthread_create(&t[i], &attr, worker, NULL);
+    pthread_create(NULL, NULL, worker, NULL);
+    pthread_create(&h, NULL, hog, NULL);
+    if (pthread_create(&h, NULL, worker, NULL) != 0) return 1;
+    return rc;
+}
+"""
+
+
+class StartupRace(unittest.TestCase):
+    """`late-startup`: QNX associates a thread with a channel at its first MsgReceive and can only boost
+    associated threads, so a request sent before that waits at the server's own priority."""
+    ROUND5 = FIXDIR / "heldout_chain" / "round5-no-candidate"
+
+    def startup_ev(self):
+        return fixer.evidence(inv.analyze((self.ROUND5 / "trace-a90d25a77e34.txt").read_text()))
+
+    def test_detector_sees_the_server_had_never_received(self):
+        res = inv.analyze((self.ROUND5 / "trace-a90d25a77e34.txt").read_text())
+        (e,) = res["episodes"]
+        self.assertIs(e["server"]["received_before"], False)
+        self.assertTrue(e["hint"].startswith("start-up race:"))
+        # every other recorded live episode was either a fixed-priority channel or a mutex: not start-up races
+        for bug in ("fixed_prio_channel", "two_hop", "prio_drop_server", "heldout_pipeline"):
+            for f in (FIXDIR / bug).glob("trace-*.txt"):
+                for ep in inv.analyze(f.read_text())["episodes"]:
+                    self.assertNotEqual(fixer._inheritance(ep), "late-startup", f)
+
+    def test_round5_failure_now_gets_the_start_up_rule(self):
+        old = json.loads((self.ROUND5 / "report.json").read_text())
+        self.assertEqual(old["attempts"][-1]["verdict"], "no-candidate")              # what round 5 recorded
+        self.assertEqual(old["attempts"][-1]["evidence"]["kinds"]["message"]["inheritance"], {"late": 1})
+        ev = self.startup_ev()
+        self.assertEqual(ev["kinds"]["message"]["inheritance"], {"late-startup": 1})
+        after1 = fixer.apply_unified_diff(fixer.load_sources(BUGS / "heldout_chain"), old["attempts"][0]["diff"])
+        (c,) = fixer.catalog_candidates(ev, after1)
+        self.assertEqual(c.fix_id, "server-receive-ready")
+        self.assertIn("+    { pthread_create(&th, NULL, tile_service, NULL); pulseviz_wait_receive_ready(th); }", c.diff)
+        self.assertIn("+    { pthread_create(&th, NULL, route_service, &tile_coid); pulseviz_wait_receive_ready(th); }", c.diff)
+        self.assertNotIn("logger()", c.diff)                                         # not a server: untouched
+        self.assertIn("DCMD_PROC_TIDSTATUS", c.files["main.c"])
+        self.assertEqual(fixer.apply_unified_diff(after1, c.diff), c.files)
+
+    def test_rule_reaches_receive_through_helpers_and_keeps_odd_call_sites(self):
+        c = fixer.fix_server_receive_ready(self.startup_ev(), {"s.c": SERVER_POOL_C})
+        out = c.files["s.c"]
+        # via serve_loop(), and still inside the brace-less for loop (round 6: a separate line fell outside it)
+        self.assertIn("    for (int i = 0; i < 2; i++)\n"
+                      "        { rc = pthread_create(&t[i], &attr, worker, NULL); pulseviz_wait_receive_ready(t[i]); }", out)
+        self.assertEqual(out.count("pulseviz_wait_receive_ready(") - 1, 1)          # helper definition + 1 call
+        self.assertNotIn("pulseviz_wait_receive_ready(h)", out)                     # hog never receives
+        self.assertIn("pthread_create(NULL, NULL, worker, NULL);\n    pthread_create(&h", out)   # no tid kept
+        self.assertIsNone(fixer.fix_server_receive_ready(self.startup_ev(), c.files))   # applied once only
+
+    def test_resource_manager_threads_count_as_servers(self):
+        src = ("#include <sys/dispatch.h>\n#include <pthread.h>\nstatic dispatch_t *dpp;\n"
+               "static void *rm_thread(void *a)\n{\n    dispatch_context_t *ctp = dispatch_context_alloc(dpp);\n"
+               "    for (;;) {\n        ctp = dispatch_block(ctp);\n        dispatch_handler(ctp);\n    }\n}\n"
+               "int main(void)\n{\n    pthread_t rm;\n    pthread_create(&rm, NULL, rm_thread, NULL);\n    return 0;\n}\n")
+        c = fixer.fix_server_receive_ready(self.startup_ev(), {"rm.c": src})
+        self.assertIn("    { pthread_create(&rm, NULL, rm_thread, NULL); pulseviz_wait_receive_ready(rm); }",
+                      c.files["rm.c"])
+
+    def test_rule_needs_start_up_evidence(self):
+        late_only = {"kinds": {"message": {"episodes": 1, "waiter_priority": 45, "holder_priority": 9,
+                                           "preemptor_priority": 30, "inheritance": {"late": 1}}}}
+        self.assertIsNone(fixer.fix_server_receive_ready(late_only, {"s.c": SERVER_POOL_C}))
+        fixed = fixer.evidence(inv.analyze(MSG_FIXED))
+        self.assertIsNone(fixer.fix_server_receive_ready(fixed, {"s.c": SERVER_POOL_C}))
+
+
 class HeldOut(unittest.TestCase):
     """Held-out bugs: written after the catalog was frozen, run live ONCE (docs/evidence/fix/<bug>).
     The replay must reproduce the live verdict, pass or fail."""
     EXPECT = {"heldout_pipeline": ("fixed", ["channel-inherit", "mutex-prio-inherit"]),
               "heldout_lock_factory": ("fixed", ["mutex-prio-inherit"]),
-              "heldout_chain": ("not-fixed", ["channel-inherit", None])}
+              "heldout_chain": ("fixed", ["channel-inherit"]),     # round 6 re-run (dev case, not held out)
+              "heldout_resmgr": ("fixed", ["channel-inherit"]),    # round 6 held-out (frozen planner)
+              "heldout_warmup": ("fixed", ["server-receive-ready"])}   # round 6 re-test after the post-freeze fix
 
     def test_replay_reproduces_the_live_held_out_verdicts(self):
         for bug, (status, fixes) in self.EXPECT.items():
@@ -514,8 +619,46 @@ class HeldOut(unittest.TestCase):
             self.assertEqual(rep["final"]["diff"], live["final"]["diff"], bug)
             self.assertIn("HELD-OUT", (BUGS / bug / "main.c").read_text())
 
-    def test_the_chain_failure_is_a_late_boost_with_no_catalog_rule(self):
-        live = json.loads((FIXDIR / "heldout_chain" / "report.json").read_text())
+    def test_round6_first_contact_results_are_kept_unedited(self):
+        d = FIXDIR / "heldout_warmup" / "round6-build-failed"
+        rep = json.loads((d / "report.json").read_text())
+        self.assertTrue(rep["target"]["live"])
+        self.assertEqual(rep["status"], "not-fixed")
+        self.assertEqual([(a.get("fix_id"), a["verdict"]) for a in rep["attempts"]],
+                         [("server-receive-ready", "build-failed"), (None, "no-candidate")])
+        self.assertIn("for (int i = 0; i < POOL; i++)\n         pthread_create(&pool[i], &attr, calib_worker, table[i]);\n"
+                      "+        pulseviz_wait_receive_ready(pool[i]);", rep["attempts"][0]["diff"])   # outside the loop
+        r1 = json.loads((FIXDIR / "heldout_resmgr" / "run1-program-failed" / "report.json").read_text())
+        self.assertEqual(r1["status"], "clean")                      # what the frozen planner said, wrongly
+        self.assertIn("open: No such file or directory", r1["before"].get("output", "") +
+                      (FIXDIR / "heldout_resmgr" / "run1-program-failed" / "index.json").read_text())
+        freeze = (FIXDIR / "round6-freeze.txt").read_text()
+        for f in ("fixer.py", "inversions.py"):
+            self.assertRegex(freeze, r"[0-9a-f]{64}  host/pulseviz/" + f)
+
+    def test_a_failed_program_is_not_clean(self):
+        d = FIXDIR / "heldout_resmgr" / "run1-program-failed"
+        rec = next(iter(json.loads((d / "index.json").read_text())["runs"].values()))
+        trace = (d / rec["trace"]).read_text()
+
+        class Failed(FakeRunner):                # replays the recorded failed run: no RESULT line, 0 episodes
+            def run(self, artifact, tag):
+                return fixer.Run(True, trace, rec["output"])
+        rep = fixer.run_fix(src_dir(), Failed(), log=lambda m: None)
+        self.assertEqual(rep["status"], "error")
+        self.assertIn("no RESULT line", rep["message"])
+        self.assertIn("open: No such file or directory", rep["output"])
+
+    def test_race_check_counts(self):
+        s = json.loads((FIXDIR / "heldout_chain" / "race-check" / "summary.json").read_text())
+        raced = {v: sum(1 for r in s["runs"] if r["variant"] == v and r["inheritance"].get("late-startup"))
+                 for v in ("A", "B")}
+        runs = {v: sum(1 for r in s["runs"] if r["variant"] == v) for v in ("A", "B")}
+        self.assertEqual((runs, raced), ({"A": 8, "B": 8}, {"A": 6, "B": 0}))
+        self.assertTrue(all(r["episodes"] == 0 for r in s["runs"] if r["variant"] == "B"))
+
+    def test_the_round5_chain_failure_is_kept_unedited(self):
+        live = json.loads((FIXDIR / "heldout_chain" / "round5-no-candidate" / "report.json").read_text())
         self.assertEqual(live["attempts"][0]["targeted"], {"kind": "message", "before": 131, "after": 1})
         last = live["attempts"][-1]
         self.assertEqual(last["verdict"], "no-candidate")

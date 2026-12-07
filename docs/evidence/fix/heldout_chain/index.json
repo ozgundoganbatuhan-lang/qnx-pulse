@@ -1,20 +1,20 @@
 {
  "runs": {
   "20940942acce412b8ee334309f65bbb8740a5cf6b16dbf6116e4d21b9a7df79e": {
-   "name": "fx-heldout_chain-182624-0",
+   "name": "fx-heldout_chain-173406-0",
    "build_ok": true,
-   "build_log": "$ qcc -Vgcc_ntox86_64 -O2 -Wall -Wextra -Wno-unused-parameter -o /work/.cache/fixer/fx-heldout_chain-182624-0/fx-heldout_chain-182624-0 /work/.cache/fixer/fx-heldout_chain-182624-0/src/main.c\n\nbuilt fx-heldout_chain-182624-0: 14280 bytes, qcc 12.2.0 gcc_ntox86_64 (QNX SDP 8.0)",
+   "build_log": "$ qcc -Vgcc_ntox86_64 -O2 -Wall -Wextra -Wno-unused-parameter -o /work/.cache/fixer/fx-heldout_chain-173406-0/fx-heldout_chain-173406-0 /work/.cache/fixer/fx-heldout_chain-173406-0/src/main.c\n\nbuilt fx-heldout_chain-173406-0: 14280 bytes, qcc 12.2.0 gcc_ntox86_64 (QNX SDP 8.0)",
    "trace": "trace-20940942acce.txt",
-   "output": "RESULT program=heldout_chain metric=msgsend_rtt n=131 p50_ns=6592502 p99_ns=18217221 max_ns=39460735 over_1ms=131\n# exit 0 pid 12656659\n",
-   "recorded": "2026-12-05T15:26:41+00:00"
+   "output": "RESULT program=heldout_chain metric=msgsend_rtt n=133 p50_ns=6854652 p99_ns=17602632 max_ns=32982748 over_1ms=132\n# exit 0 pid 25694227\n",
+   "recorded": "2026-12-06T14:34:23+00:00"
   },
   "a90d25a77e34ef7218e883ace4324bea7cc3960a04db1be7e1833fd9e3fb870c": {
-   "name": "fx-heldout_chain-182624-1",
+   "name": "fx-heldout_chain-173406-1",
    "build_ok": true,
-   "build_log": "$ qcc -Vgcc_ntox86_64 -O2 -Wall -Wextra -Wno-unused-parameter -o /work/.cache/fixer/fx-heldout_chain-182624-1/fx-heldout_chain-182624-1 /work/.cache/fixer/fx-heldout_chain-182624-1/src/main.c\n\nbuilt fx-heldout_chain-182624-1: 14280 bytes, qcc 12.2.0 gcc_ntox86_64 (QNX SDP 8.0)",
+   "build_log": "$ qcc -Vgcc_ntox86_64 -O2 -Wall -Wextra -Wno-unused-parameter -o /work/.cache/fixer/fx-heldout_chain-173406-1/fx-heldout_chain-173406-1 /work/.cache/fixer/fx-heldout_chain-173406-1/src/main.c\n\nbuilt fx-heldout_chain-173406-1: 14280 bytes, qcc 12.2.0 gcc_ntox86_64 (QNX SDP 8.0)",
    "trace": "trace-a90d25a77e34.txt",
-   "output": "RESULT program=heldout_chain metric=msgsend_rtt n=272 p50_ns=543900 p99_ns=2901634 max_ns=9277499 over_1ms=9\n# exit 0 pid 12759059\n",
-   "recorded": "2026-12-05T15:26:58+00:00"
+   "output": "RESULT program=heldout_chain metric=msgsend_rtt n=287 p50_ns=544433 p99_ns=965550 max_ns=1244164 over_1ms=2\n# exit 0 pid 25796627\n",
+   "recorded": "2026-12-06T14:34:40+00:00"
   }
  },
  "uname": "QNX qnxpulse 8.0.0 2026/10/30-09:10:05EDT x86pc x86_64"

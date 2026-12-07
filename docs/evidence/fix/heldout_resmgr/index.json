@@ -1,0 +1,21 @@
+{
+ "runs": {
+  "a795bddece3ae1eb510d7cf0024deacddd80733aa8d809049eacf336e3c88e89": {
+   "name": "fx-heldout_resmgr-174220-0",
+   "build_ok": true,
+   "build_log": "$ qcc -Vgcc_ntox86_64 -O2 -Wall -Wextra -Wno-unused-parameter -o /work/.cache/fixer/fx-heldout_resmgr-174220-0/fx-heldout_resmgr-174220-0 /work/.cache/fixer/fx-heldout_resmgr-174220-0/src/main.c\n\nbuilt fx-heldout_resmgr-174220-0: 14608 bytes, qcc 12.2.0 gcc_ntox86_64 (QNX SDP 8.0)",
+   "trace": "trace-a795bddece3a.txt",
+   "output": "RESULT program=heldout_resmgr metric=read_rtt n=165 p50_ns=5313745 p99_ns=14458546 max_ns=19046172 over_1ms=165\n# exit 0 pid 28188691\n",
+   "recorded": "2026-12-06T14:42:34+00:00"
+  },
+  "41eed9a8544b763fc17010f68e02f30e26591c16a7063f5b0f11b760afd1397b": {
+   "name": "fx-heldout_resmgr-174220-1",
+   "build_ok": true,
+   "build_log": "$ qcc -Vgcc_ntox86_64 -O2 -Wall -Wextra -Wno-unused-parameter -o /work/.cache/fixer/fx-heldout_resmgr-174220-1/fx-heldout_resmgr-174220-1 /work/.cache/fixer/fx-heldout_resmgr-174220-1/src/main.c\n\nbuilt fx-heldout_resmgr-174220-1: 14608 bytes, qcc 12.2.0 gcc_ntox86_64 (QNX SDP 8.0)",
+   "trace": "trace-41eed9a8544b.txt",
+   "output": "RESULT program=heldout_resmgr metric=read_rtt n=319 p50_ns=329860 p99_ns=681596 max_ns=2173151 over_1ms=1\n# exit 0 pid 28291091\n",
+   "recorded": "2026-12-06T14:42:48+00:00"
+  }
+ },
+ "uname": "QNX qnxpulse 8.0.0 2026/10/30-09:10:05EDT x86pc x86_64"
+}

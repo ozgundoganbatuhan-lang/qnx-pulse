@@ -17,3 +17,14 @@ logger on the same CPU. The episode's waiter is the *boosted* route service, not
   start-up race (the first request arrived before the tile thread's first `MsgReceive`), and the catalog has no rule for
   it (a start-up barrier, or creating the server thread at its run priority, would be the fix). The gate decided FAIL;
   nothing is claimed.
+
+## Round 6: dev case for the start-up rule (no longer a held-out result)
+
+The round-5 failure was used to develop the `late-startup` classification and the `server-receive-ready` rule, so this
+program is a **dev case** from now on. Round-5 evidence, unedited: `docs/evidence/fix/heldout_chain/round5-no-candidate/`.
+
+- Live re-run of the loop (round-6 planner): **fixed**, 132 → 0 in 1 attempt (`channel-inherit`). The race did not occur
+  in that run, so this run says nothing about the new rule.
+- Race check (`scripts/race_check.py`, live, 8 runs per variant, interleaved): after `channel-inherit` alone, **6 of 8**
+  runs showed a `late-startup` episode; with `server-receive-ready` added, **0 of 8** (all 8 traces with 0 episodes).
+  Both patches were planned by the catalog from the recorded round-5 traces. `docs/evidence/fix/heldout_chain/race-check/`.

@@ -255,13 +255,41 @@ with `qcc`, reruns it under `tracelogger`, and keeps it only if the new trace sh
 
 ```sh
 make fix-replay        # the four training bugs in codelab/bugs/, replaying recorded live QNX 8.0 runs
-make fix-replay-heldout # the three held-out bugs (2 fixed, 1 honest failure), replayed
+make fix-replay-heldout # the held-out bugs, replayed: each must reach its live verdict, pass or fail
 make demo-web          # one page at http://127.0.0.1:8731: recorded run, kernel trace and the Fix card
 make fix-live BUG=two_hop   # the same loop live on your QNX 8.0 target (about 95 s)
 ```
 
 In `two_hop` the first patch removes all message-passing inversions and exposes a mutex without inheritance; the Fix card marks
 that step **IMPROVED · gate FAIL**, and the second patch, planned from the new trace, reaches 0.
+
+**A QNX detail worth knowing: a server can be boosted only after its first `MsgReceive()`.** QNX gives a server thread the
+client's priority when it receives the message, and, if no thread is RECEIVE-blocked, boosts "one server thread that's
+associated with the channel". A thread becomes associated with a channel when it calls `MsgReceive()` on it (QNX 8.0 System
+Architecture, *Server boost*). So a request sent while the server thread is still starting up (created, maybe already at its
+low run priority, but not yet in `MsgReceive()`) has nobody to boost: the server waits READY at its own priority behind any
+mid-priority thread. It is a start-up race, so it does not show up in every run. See it in a recorded trace:
+
+```sh
+cd host && python3 -m pulseviz inversions ../docs/evidence/fix/heldout_chain/round5-no-candidate/trace-a90d25a77e34.txt
+# ... start-up race: server pid 12759059 tid 2 had not yet called MsgReceive() when the priority-45 client sent ...
+```
+
+The detector knows the server had never been RECEIVE-blocked because the trace saw the thread being created (`THCREATE`) and
+no `THRECEIVE` before the client blocked. The fix is ordering, not priorities: do not let clients send until every server
+thread is RECEIVE-blocked. `pulseviz fix` inserts that wait after each `pthread_create()` whose thread reaches `MsgReceive()`
+(or `dispatch_block()`), using the process manager's own view of the thread:
+
+```c
+procfs_status st = { .tid = tid };                         // fd = open("/proc/self/ctl", O_RDONLY)
+devctl(fd, DCMD_PROC_TIDSTATUS, &st, sizeof st, NULL);     // st.state == STATE_RECEIVE: associated, safe to send
+```
+
+Creating the server thread at a higher priority (`pthread_attr_setinheritsched(&a, PTHREAD_EXPLICIT_SCHED)` and
+`pthread_attr_setschedparam`) does **not** close the window if the thread lowers itself before its first `MsgReceive()`, and a
+semaphore posted just before `MsgReceive()` still leaves a gap after the post. Waiting for the RECEIVE state has no gap.
+`scripts/race_check.py` repeats the race on the target with and without that wait (results in
+`docs/evidence/fix/heldout_chain/race-check/`).
 
 ## Troubleshooting
 

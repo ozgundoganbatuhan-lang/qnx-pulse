@@ -94,6 +94,7 @@ class _Thread:
     idx: list = field(default_factory=list)       # event indices, for bisect
     pmin: int | None = None
     pmax: int | None = None
+    created: bool = False                         # the trace saw THCREATE: its whole history is in the dump
 
 
 def _label(key: tuple, names: dict) -> str:
@@ -205,6 +206,8 @@ class _Analyzer:
                 self._thread_state(t, cpu, (pid, tid), name, _num(f.get("priority")))
             elif name == "THDESTROY":
                 self._thread_state(t, cpu, (pid, tid), "THDEAD", None)
+            elif name == "THCREATE":
+                self.th.setdefault((pid, tid), _Thread()).created = True
         elif cls == "PROCESS":
             if pid is not None and "name" in f and name.endswith("_NAME"):
                 self.names[pid] = f["name"].rsplit("/", 1)[-1]
@@ -365,6 +368,11 @@ class _Analyzer:
                 blocked = True
 
         served_at = s_prio if s_prio is not None else min(prios)
+        # QNX boosts a thread for a channel only once the thread is associated with it, i.e. after its first
+        # MsgReceive() (sys_arch "Server boost"). True: it had been RECEIVE-blocked before this wait began;
+        # False: the trace saw it created and it had never been; None: unknown (created before the dump)
+        received = any(h[1] == "THRECEIVE" for h in th.hist[:k])
+        received_before = True if received else (False if th.created else None)
         if not still_open and served_at < b.cprio:
             if mutex:
                 self.mutex_unprotected += 1
@@ -382,6 +390,11 @@ class _Analyzer:
                     f"while a priority-{b.cprio} thread waited for the lock (mutex created with PTHREAD_PRIO_NONE?). "
                     f"Use PTHREAD_PRIO_INHERIT, the QNX default, or PTHREAD_PRIO_PROTECT with a ceiling of at least "
                     f"{b.cprio} (preempted by {who}).")
+        elif served_at >= b.cprio and received_before is False:
+            hint = (f"start-up race: server {_label(server, self.names)} had not yet called MsgReceive() when the "
+                    f"priority-{b.cprio} client sent, so QNX could not boost it (a thread is associated with a channel "
+                    f"only at its first MsgReceive); it waited READY at priority {low} and reached {served_at} only "
+                    "when it received. Make every server thread RECEIVE-blocked before clients start.")
         elif served_at >= b.cprio:
             hint = (f"server {_label(server, self.names)} reached priority {served_at} only after waiting at "
                     f"priority {low}: look for a second hop (the server itself blocked on a lower-priority "
@@ -407,7 +420,8 @@ class _Analyzer:
             "client": {"pid": b.client[0], "tid": b.client[1], "priority": b.cprio,
                        "name": self.names.get(b.client[0])},
             "server": {"pid": server[0], "tid": server[1], "priority": low, "base_priority": base,
-                       "priority_at_reply": served_at, "peak_priority": max(prios), "name": self.names.get(server[0])},
+                       "priority_at_reply": served_at, "peak_priority": max(prios), "received_before": received_before,
+                       "name": self.names.get(server[0])},
             "preemptors": [{"pid": k2[0], "tid": k2[1], "priority": p, "ran_us": round(d, 3),
                             "name": self.names.get(k2[0])} for k2, (p, d) in pre],
             "hint": hint,

@@ -1,0 +1,14 @@
+[0] build + trace the unpatched program on QNX 8.0.0 x86_64 in QEMU (TCG), live
+[0] before: 1 inversion episode(s) in 340 exchanges; program: {'program': 'heldout_warmup', 'metric': 'msgsend_rtt', 'n': 255, 'p50_ns': 316759, 'p99_ns': 708039, 'max_ns': 36492932, 'over_1ms': 1}
+[1] catalog: Start clients only after each server thread is RECEIVE-blocked
+[1] build failed: patch reverted
+[2] no further candidate for this evidence
+pulseviz fix: heldout_warmup (codelab/bugs/heldout_warmup)
+  proposer: deterministic patch catalog (no LLM, no API key)
+  target:   QNX 8.0.0 x86_64 in QEMU (TCG), live: qcc build + tracelogger on the target  [QNX qnxpulse 8.0.0 2026/10/30-09:10:05EDT x86pc x86_64]
+  before:   1 inversion episode(s), worst 24.82 ms; program msgsend_rtt p50 317 us, p99 708 us, max 36.49 ms
+  attempt 1: Start clients only after each server thread is RECEIVE-blocked [catalog] -> BUILD-FAILED
+  attempt 2:  [] -> NO-CANDIDATE
+      no catalog fix matches this evidence and source
+  NOT-FIXED
+make: *** [fix-live] Error 1

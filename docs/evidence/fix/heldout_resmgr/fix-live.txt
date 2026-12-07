@@ -1,0 +1,21 @@
+[0] build + trace the unpatched program on QNX 8.0.0 x86_64 in QEMU (TCG), live
+[0] before: 166 inversion episode(s) in 256 exchanges; program: {'program': 'heldout_resmgr', 'metric': 'read_rtt', 'n': 165, 'p50_ns': 5313745, 'p99_ns': 14458546, 'max_ns': 19046172, 'over_1ms': 165}
+[1] catalog: Remove _NTO_CHF_FIXED_PRIORITY from the server's channel
+[1] gate PASS: PASS attempt 1 trace: 0 priority inversion episode(s) in 409 exchanges (limit 0)
+pulseviz fix: heldout_resmgr (codelab/bugs/heldout_resmgr)
+  proposer: deterministic patch catalog (no LLM, no API key)
+  target:   QNX 8.0.0 x86_64 in QEMU (TCG), live: qcc build + tracelogger on the target  [QNX qnxpulse 8.0.0 2026/10/30-09:10:05EDT x86pc x86_64]
+  before:   166 inversion episode(s), worst 13.51 ms; program read_rtt p50 5.31 ms, p99 14.46 ms, max 19.05 ms
+  attempt 1: Remove _NTO_CHF_FIXED_PRIORITY from the server's channel [catalog] -> PASS
+      PASS attempt 1 trace: 0 priority inversion episode(s) in 409 exchanges (limit 0); program read_rtt p50 330 us, p99 682 us, max 2.17 ms
+  FIXED: 166 -> 0 inversion episodes; program p99 14.46 ms -> 682 us (21.2x); program max 19.05 ms -> 2.17 ms (8.8x)
+  final patch:
+    --- a/main.c
+    +++ b/main.c
+    @@ -62,5 +62,5 @@
+         /* disconnect + unblock pulses for the dispatch layer; "fixed priority so a busy
+          * supervisor cannot drag the housekeeping server around" */
+    -    return _NTO_CHF_DISCONNECT | _NTO_CHF_UNBLOCK | _NTO_CHF_FIXED_PRIORITY;
+    +    return _NTO_CHF_DISCONNECT | _NTO_CHF_UNBLOCK;
+     }
+     

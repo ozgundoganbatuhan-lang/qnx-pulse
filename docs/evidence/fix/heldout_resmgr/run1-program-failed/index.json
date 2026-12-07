@@ -1,0 +1,13 @@
+{
+ "runs": {
+  "5ad3a1b6e8e88892b7500fb68b7ba198e259eae114e274eced229f9e12a1b421": {
+   "name": "fx-heldout_resmgr-174109-0",
+   "build_ok": true,
+   "build_log": "$ qcc -Vgcc_ntox86_64 -O2 -Wall -Wextra -Wno-unused-parameter -o /work/.cache/fixer/fx-heldout_resmgr-174109-0/fx-heldout_resmgr-174109-0 /work/.cache/fixer/fx-heldout_resmgr-174109-0/src/main.c\n\nbuilt fx-heldout_resmgr-174109-0: 14608 bytes, qcc 12.2.0 gcc_ntox86_64 (QNX SDP 8.0)",
+   "trace": "trace-5ad3a1b6e8e8.txt",
+   "output": "open: No such file or directory\n# exit 1 pid 27893779\n",
+   "recorded": "2026-12-06T14:41:20+00:00"
+  }
+ },
+ "uname": "QNX qnxpulse 8.0.0 2026/10/30-09:10:05EDT x86pc x86_64"
+}
