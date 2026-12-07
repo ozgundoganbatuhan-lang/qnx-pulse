@@ -1,0 +1,23 @@
+# qnx-pulse-v1: narration with exact timings (final timeline, 2:24.5)
+# Voice in v1: synthetic (Google Cloud TTS, Chirp 3 HD Charon), disclosed in the YouTube description and on the end card.
+# To re-voice it yourself: read each line inside its window; numbers must match the screen (this take: 57 -> 3 -> 0, p99 49.7x, median 13x).
+
+## 0:00.00-0:29.81  live fix loop (make fix-live, 8x fast-forward)
+[0:00.40-0:09.64] This QNX 8 program has fifty-seven priority inversions in its kernel trace. Watch qnx-pulse fix it, live, on QNX 8 in QEMU.
+[0:09.99-0:16.96] It patches the C source, rebuilds it with qcc, runs it on the target under tracelogger, and reads the new kernel trace.
+[0:17.31-0:29.64] The first patch removes a fixed-priority channel flag. The new trace then shows three mutex inversions that were hiding behind it, so the second patch gives that mutex priority inheritance. Zero inversions. The gate passes.
+## 0:29.81-0:48.20  Fix card (dashboard, this take)
+[0:29.99-0:39.37] The tool that proposes a patch never decides whether it worked. The next kernel trace does. Both patches come from a deterministic catalog; no language model wrote them.
+[0:39.72-0:48.03] In this run, the program's p99 round trip fell almost fifty times, measured in emulated time, so we quote ratios.
+## 0:48.20-1:08.02  QNX 8.0 serial console (1.5x)
+[0:48.38-1:07.85] This is the target itself: QNX 8.0 on x86_64. We start the qnx-pulse probe: a priority-forty client, a priority-ten server, and a priority-twenty CPU hog, all on one core. It is also a resource manager, so any shell can cat its results.
+## 1:08.02-1:26.13  live dashboard, LIVE QNX
+[1:08.20-1:25.95] The live dashboard sweeps four scenarios. With the fixed-priority flag and the hog running, the client's median round trip is more than ten times slower. With QNX's default priority inheritance, the median does not move. Same code, one flag. A self-healing supervisor spots the same pattern on the live stream.
+## 1:26.13-1:47.85  make systemwide (recorded system traces)
+[1:26.30-1:47.67] Our bugs are training bugs, so we also ran the detector on traces we did not write. An unfiltered trace of a stock QNX system: eight thousand and fifty-seven message exchanges between QNX's own services, and zero inversions. Add one fixed-priority channel, and all four hundred forty-six episodes land on that one client and server.
+## 1:47.85-2:06.36  honest numbers card
+[1:48.02-2:06.19] Now the honest numbers. All four training bugs are fixed live. On held-out bugs, written after the planner was frozen, the loop fixed two of five on first contact. Each failure exposed a real tool bug, which we fixed and re-tested separately, and never counted as held out.
+## 2:06.36-2:14.65  make gate
+[2:06.54-2:14.48] All of it runs in CI without QNX: ratio gates on real recordings, and inversion gates on real kernel traces, including an expected failure.
+## 2:14.65-2:24.48  end card
+[2:14.83-2:23.78] qnx-pulse is open source under the MIT licence. Run make judge to replay everything in about a minute. The kernel trace decides.

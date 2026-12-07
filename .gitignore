@@ -36,3 +36,6 @@ docs/video/draft/
 
 # pulseviz fix work dirs and cost log
 .cache/
+
+# final video: published on YouTube, not in git (the .srt captions are committed)
+docs/video/final/*.mp4

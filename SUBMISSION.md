@@ -161,4 +161,6 @@ New project, created December 2026.
 ---
 
 ## Founder fills before submit
-- [ ] Video: record `make fix-live BUG=two_hop` + `uname -a` on the QNX target in your own voice, upload to YouTube as Public (< 3 min), paste the URL above and in the Devpost form.
+Paste-ready final text: kept outside the repo. Rules and steps: `docs/SUBMIT-CHECKLIST.md`.
+- [ ] Upload `docs/video/final/qnx-pulse-v1.mp4` (2:24, recorded live on QNX 8.0 in QEMU, synthetic narration disclosed) to YouTube as Public, with `qnx-pulse-v1.srt` as English captions.
+- [ ] Paste the YouTube URL into the Devpost form; pick Developer Tooling & Host Tools; codelab URL; both bonus prizes; rules box; Submit before 15 Dec 2026, 2:00 pm ET.

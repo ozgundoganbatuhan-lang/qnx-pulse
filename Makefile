@@ -35,14 +35,15 @@ inversions:      ## priority inversions in a traceprinter dump: make inversions 
 heal-sim:        ## self-healing supervisor on simulated data: baseline, inject the fault, mitigate, before/after
 	cd host && python3 -m pulseviz heal --source sim --inject --once
 BUG ?= two_hop
+FIXOUT ?= docs/evidence/fix/$(BUG)
 fix-replay:      ## trace -> C patch -> verdict for all 4 training bugs, replaying the recorded QNX 8.0 runs (no QNX needed)
 	cd host && for b in fixed_prio_channel mutex_no_inherit two_hop prio_drop_server; do python3 -m pulseviz fix --src ../codelab/bugs/$$b --target replay || exit 1; done
 fix-replay-heldout: ## the 5 held-out bugs, replayed: each must reproduce its latest live verdict (first-contact failures kept in round*/ subdirs)
 	@sh scripts/expect-heldout.sh
 race-check:      ## the start-up race, repeated live 8+8 times without/with the server-receive-ready patch (recorded counts, no QNX)
 	python3 scripts/race_check.py --summary docs/evidence/fix/heldout_chain/race-check
-fix-live:        ## the same loop LIVE on this repo's QNX 8.0 QEMU target (needs SDP + running target): make fix-live BUG=two_hop
-	cd host && python3 -m pulseviz fix --src ../codelab/bugs/$(BUG) --target qemu --record ../docs/evidence/fix/$(BUG) --report ../docs/evidence/fix/$(BUG)/report.json
+fix-live:        ## the same loop LIVE on this repo's QNX 8.0 QEMU target (needs SDP + running target): make fix-live BUG=two_hop [FIXOUT=docs/evidence/fix/two_hop/take-1]
+	cd host && python3 -m pulseviz fix --src ../codelab/bugs/$(BUG) --target qemu --record ../$(FIXOUT) --report ../$(FIXOUT)/report.json
 fix-web:         ## Fix card in the dashboard for the recorded live run: make fix-web BUG=two_hop
 	cd host && python3 -m pulseviz web --source file:../$(REC:.json=.jsonl) --fix ../docs/evidence/fix/$(BUG)/report.json
 demo-web:        ## ONE page, no QNX needed: recorded QNX 8.0 run + its kernel trace (inversions) + the Fix card -> http://127.0.0.1:8731

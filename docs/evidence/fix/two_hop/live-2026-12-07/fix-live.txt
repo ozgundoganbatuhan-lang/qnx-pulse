@@ -1,0 +1,32 @@
+# live take for the demo video, recorded 2026-12-07 11:46:47 UTC with: make fix-live BUG=two_hop FIXOUT=docs/evidence/fix/two_hop/live-2026-12-07
+cd host && python3 -m pulseviz fix --src ../codelab/bugs/two_hop --target qemu --record ../docs/evidence/fix/two_hop/live-2026-12-07 --report ../docs/evidence/fix/two_hop/live-2026-12-07/report.json
+[0] build + trace the unpatched program on QNX 8.0.0 x86_64 in QEMU (TCG), live
+[0] before: 57 inversion episode(s) in 82 exchanges; program: {'program': 'two_hop', 'metric': 'msgsend_rtt', 'n': 57, 'p50_ns': 10704053, 'p99_ns': 136035744, 'max_ns': 136035744, 'over_1ms': 57}
+[1] catalog: Remove _NTO_CHF_FIXED_PRIORITY from the server's channel
+[1] message episodes 57 -> 0; 3 episode(s) of another kind now visible: planning again from the new trace: patch kept
+[2] catalog: Give the mutex priority inheritance (PTHREAD_PRIO_INHERIT)
+[2] gate PASS: PASS attempt 2 trace: 0 priority inversion episode(s) in 300 exchanges and 12 mutex waits (limit 0)
+pulseviz fix: two_hop (codelab/bugs/two_hop)
+  proposer: deterministic patch catalog (no LLM, no API key)
+  target:   QNX 8.0.0 x86_64 in QEMU (TCG), live: qcc build + tracelogger on the target  [QNX qnxpulse 8.0.0 2026/10/30-09:10:05EDT x86pc x86_64]
+  before:   57 inversion episode(s), worst 53.52 ms; program msgsend_rtt p50 10.70 ms, p99 136.04 ms, max 136.04 ms
+  attempt 1: Remove _NTO_CHF_FIXED_PRIORITY from the server's channel [catalog] -> IMPROVED (gate FAIL, patch kept)
+      FAIL attempt 1 trace: 3 priority inversion episode(s) in 292 exchanges and 6 mutex waits (limit 0), worst 22.44 ms; program msgsend_rtt p50 186 us, p99 10.24 ms, max 62.53 ms
+      message episodes 57 -> 0; 3 episode(s) of another kind now visible: planning again from the new trace
+      note: main.c:99 uses PTHREAD_PRIO_NONE; the trace this attempt was planned from shows no mutex episode, so it is not patched (yet)
+  attempt 2: Give the mutex priority inheritance (PTHREAD_PRIO_INHERIT) [catalog] -> PASS
+      PASS attempt 2 trace: 0 priority inversion episode(s) in 300 exchanges and 12 mutex waits (limit 0); program msgsend_rtt p50 202 us, p99 2.73 ms, max 5.40 ms
+  FIXED: 57 -> 0 inversion episodes; program p99 136.04 ms -> 2.73 ms (49.7x); program max 136.04 ms -> 5.40 ms (25.2x)
+  final patch:
+    --- a/main.c
+    +++ b/main.c
+    @@ -97,7 +97,7 @@
+     
+         pthread_mutexattr_init(&attr);
+    -    pthread_mutexattr_setprotocol(&attr, PTHREAD_PRIO_NONE);
+    +    pthread_mutexattr_setprotocol(&attr, PTHREAD_PRIO_INHERIT);
+         pthread_mutex_init(&calib_lock, &attr);
+    -    chid = ChannelCreate(_NTO_CHF_FIXED_PRIORITY);
+    +    chid = ChannelCreate(0);
+         int coid = ConnectAttach(0, 0, chid, _NTO_SIDE_CHANNEL, 0);
+         pthread_create(&t, NULL, pose_server, NULL);

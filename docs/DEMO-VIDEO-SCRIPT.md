@@ -7,7 +7,9 @@ Rules this video must satisfy (QNX Global Hackathon):
 - no third-party trademarks, no copyrighted music
 
 Recording setup: 1920x1080. Left = terminal (host), right = browser (`pulseviz web`). Terminal font 18 pt or larger.
-Voice: the presenter's own voice (read `docs/video/narration.txt`). Do not use a synthetic voice in the final cut.
+Voice: the official rules have no rule on synthetic narration (checked 2026-12-07, `docs/SUBMIT-CHECKLIST.md`). The final cut
+`qnx-pulse-v1` uses a synthetic voice, disclosed in the YouTube description and on the end card; its exact narration and timings
+are in `docs/video/final/narration-timed.txt` (captions: `docs/video/final/qnx-pulse-v1.srt`).
 
 **The first 20 seconds carry the differentiator:** the patch is accepted by a new kernel trace, not by the tool, and the
 detector is checked on traces we did not write.

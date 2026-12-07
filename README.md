@@ -42,6 +42,7 @@ All on **QNX 8.0.0 x86_64 in QEMU with TCG** (software emulation): read ratios, 
 | `fixed_prio_channel` | 123 → 0 episodes in 1 attempt, program p99 13x better | `docs/evidence/fix/fixed_prio_channel/` |
 | `mutex_no_inherit` | 4 → 0 in 1 attempt, p99 33x better | `docs/evidence/fix/mutex_no_inherit/` |
 | `two_hop` | 100 → 5 → 0 in 2 attempts (the first patch exposed a mutex without inheritance that only the new trace could show), p99 26x better | `docs/evidence/fix/two_hop/` |
+| `two_hop`, live take for the demo video (2026-12-07, `make fix-live BUG=two_hop FIXOUT=...`) | 57 → 3 → 0 in 2 attempts, p99 49.7x better: run-to-run variation under TCG, same two patches | `docs/evidence/fix/two_hop/live-2026-12-07/` |
 | `prio_drop_server` (round 5: server lowers its own priority between `MsgReceive` and `MsgReply`) | 115 → 0 in 1 attempt (`server-keep-inherited-priority`), p99 21x better | `docs/evidence/fix/prio_drop_server/` |
 | **Held-out bugs** (written after the planner was frozen, live, gate decides; first contact counts) | **round 4: 0/1 · round 5: 1/2 · round 6: 1/2** | `docs/evidence/fix/round5-freeze.txt`, `round6-freeze.txt` |
 | `heldout_lock_factory` (round 5; 2 waiters at 35/22, holder 8, `PTHREAD_PRIO_NONE` passed to a lock factory) | **PASS**: 28 → 0 in 1 attempt (`mutex-prio-inherit` at the call site), p99 6.5x better | `docs/evidence/fix/heldout_lock_factory/` |
@@ -100,6 +101,11 @@ kernel trace still accepts or rejects them. It is tested with a mocked client on
 - **Replays are replays.** `make fix-replay` reuses recorded runs; anything not recorded for the exact source hash is reported
   as not verified.
 - **Simulator.** `--source sim` exists so anyone can try the dashboard without QNX; its numbers are labelled SIMULATED.
+
+## Video
+
+A 2:24 demo recorded live on QNX 8.0 in QEMU (link in the Devpost entry); captions and the timed narration are in
+`docs/video/final/`. A 3-page judge brief: [`docs/QNX-Judge-Brief.pdf`](docs/QNX-Judge-Brief.pdf).
 
 ## Details
 
